@@ -1,0 +1,53 @@
+<?php
+namespace App\Controllers;
+
+use App\Models\Mesa;
+
+class MesasController
+{
+
+    // Tela principal (Salão)
+    public function index()
+    {
+        $mesaModel = new Mesa();
+        $mesas = $mesaModel->listarTodas(1);
+        require_once __DIR__ . '/../Views/mesas/index.php';
+    }
+
+    // Tela de Gerenciamento (Admin)
+    public function admin()
+    {
+        $mesaModel = new Mesa();
+        $mesas = $mesaModel->listarTodas(1);
+        require_once __DIR__ . '/../Views/mesas/admin.php';
+    }
+
+    // Salvar nova mesa
+    public function salvar()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $numero = trim($_POST['numero']);
+            $capacidade = !empty($_POST['capacidade']) ? (int) $_POST['capacidade'] : null;
+
+            if (!empty($numero)) {
+                $mesaModel = new Mesa();
+                try {
+                    $mesaModel->criar($numero, $capacidade);
+                } catch (\Exception $e) {
+                    // Tratar erro de número duplicado, se houver
+                }
+            }
+        }
+        header('Location: ' . BASE_URL . '/mesas/admin');
+        exit;
+    }
+
+    // Excluir mesa
+    public function excluir($id)
+    {
+        $mesaModel = new Mesa();
+        $mesaModel->excluir($id);
+        header('Location: ' . BASE_URL . '/mesas/admin');
+        exit;
+    }
+}

@@ -1,0 +1,50 @@
+<?php
+namespace App\Controllers;
+
+use App\Models\Usuario;
+
+class UsuariosController
+{
+
+    public function index()
+    {
+        $usuarioModel = new Usuario();
+        $usuarios = $usuarioModel->listarTodos(1);
+        require_once __DIR__ . '/../Views/usuarios/index.php';
+    }
+
+    public function salvar()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $nome = trim($_POST['nome']);
+            $email = trim($_POST['email']);
+            $senha = $_POST['senha'];
+            $perfil = $_POST['perfil'];
+
+            if (!empty($nome) && !empty($email) && !empty($senha)) {
+                $usuarioModel = new Usuario();
+                try {
+                    $usuarioModel->criar($nome, $email, $senha, $perfil);
+                    // Redireciona com sucesso
+                    header('Location: ' . BASE_URL . '/usuarios?msg=sucesso');
+                    exit;
+                } catch (\Exception $e) {
+                    // Trata e-mail duplicado
+                    $erro = "Erro ao cadastrar: O e-mail já está em uso.";
+                    require_once __DIR__ . '/../Views/usuarios/index.php';
+                    return;
+                }
+            }
+        }
+        header('Location: ' . BASE_URL . '/usuarios');
+        exit;
+    }
+
+    public function status($id)
+    {
+        $usuarioModel = new Usuario();
+        $usuarioModel->alternarStatus($id);
+        header('Location: ' . BASE_URL . '/usuarios');
+        exit;
+    }
+}

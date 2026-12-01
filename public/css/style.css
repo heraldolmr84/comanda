@@ -1,0 +1,17 @@
+.mesa-card:hover {
+    transform: scale(1.03);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.mesa-card h1 {
+    font-size: 3.5rem;
+    color: #333;
+}
+
+.mesa-card.livre {
+    background-color: #d1e7dd !important;
+}
+
+.mesa-card.ocupada {
+    background-color: #f8d7da !important;
+}
