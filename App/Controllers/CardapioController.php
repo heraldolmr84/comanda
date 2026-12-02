@@ -43,13 +43,28 @@ class CardapioController
     public function salvarProduto()
     {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $cat_id = (int) $_POST['categoria_id'];
-            $nome = trim($_POST['nome']);
-            $preco = str_replace(',', '.', $_POST['preco']); // Converte 10,50 para 10.50
+            $dados = $_POST;
 
-            if ($cat_id > 0 && !empty($nome) && is_numeric($preco)) {
+            // Trata o preço (converte vírgula para ponto)
+            $dados['preco'] = str_replace(',', '.', $_POST['preco']);
+
+            $prodModel = new Produto();
+            $prodModel->criar($dados);
+        }
+        header('Location: ' . BASE_URL . '/cardapio');
+        exit;
+    }
+
+    public function salvarVariacao()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $produto_id = (int) $_POST['produto_id'];
+            $nome = trim($_POST['nome']);
+            $preco = str_replace(',', '.', $_POST['preco']);
+
+            if ($produto_id > 0 && !empty($nome) && is_numeric($preco)) {
                 $prodModel = new Produto();
-                $prodModel->criar($cat_id, $nome, $preco);
+                $prodModel->adicionarVariacao($produto_id, $nome, $preco);
             }
         }
         header('Location: ' . BASE_URL . '/cardapio');

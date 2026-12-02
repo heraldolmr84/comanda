@@ -20,7 +20,15 @@
     <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
         <div class="container-fluid">
             <span class="navbar-brand mb-0 h1"><i class="bi bi-journal-check"></i> Comanda Digital</span>
-            <span class="text-white">Garçom: Admin</span>
+            <div class="d-flex align-items-center">
+                <span class="text-white me-3">
+                    <i class="bi bi-person-circle"></i>
+                    <?= $_SESSION['usuario_nome'] ?? 'Visitante' ?>
+                    (
+                    <?= ucfirst($_SESSION['usuario_perfil'] ?? '') ?>)
+                </span>
+                <a href="<?= BASE_URL ?>/auth/sair" class="btn btn-sm btn-outline-danger">Sair</a>
+            </div>
         </div>
     </nav>
     <main class="container"></main>

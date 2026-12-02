@@ -1,0 +1,153 @@
+<?php require_once __DIR__ . '/../layouts/header.php'; ?>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold text-white bg-dark p-2 rounded"><i class="bi bi-fire"></i> Painel da Cozinha / Bar</h2>
+    <a href="<?= BASE_URL ?>/" class="btn btn-outline-light border-dark text-dark">Voltar ao Salão</a>
+</div>
+
+<div class="row">
+    <!-- COLUNA: PENDENTES -->
+    <div class="col-md-4">
+        <div class="card bg-danger text-white mb-3 border-0">
+            <div class="card-header fw-bold text-uppercase">Pedidos Pendentes</div>
+        </div>
+        <div id="coluna-pendente" class="kanban-col"></div>
+    </div>
+
+    <!-- COLUNA: EM PREPARO -->
+    <div class="col-md-4">
+        <div class="card bg-warning text-dark mb-3 border-0">
+            <div class="card-header fw-bold text-uppercase">Em Preparo</div>
+        </div>
+        <div id="coluna-preparo" class="kanban-col"></div>
+    </div>
+
+    <!-- COLUNA: PRONTOS -->
+    <div class="col-md-4">
+        <div class="card bg-success text-white mb-3 border-0">
+            <div class="card-header fw-bold text-uppercase">Prontos para Entregar</div>
+        </div>
+        <div id="coluna-pronto" class="kanban-col"></div>
+    </div>
+</div>
+
+<style>
+    .kanban-col {
+        min-height: 70vh;
+        background-color: #f4f5f7;
+        padding: 10px;
+        border-radius: 8px;
+    }
+
+    .card-pedido {
+        border-left: 5px solid #333;
+        margin-bottom: 10px;
+        transition: transform 0.2s;
+    }
+
+    .card-pedido:hover {
+        transform: scale(1.02);
+    }
+</style>
+
+<script>
+    // Pega os itens do PHP e transforma em JSON para o JS
+    const itensIniciais = <?= json_encode($itens) ?>;
+
+    function renderizarPainel() {
+        const pendentes = document.getElementById('coluna-pendente');
+        const preparo = document.getElementById('coluna-preparo');
+        const prontos = document.getElementById('coluna-pronto');
+
+        // Limpa as colunas
+        pendentes.innerHTML = '';
+        preparo.innerHTML = '';
+        prontos.innerHTML = '';
+
+        itensIniciais.forEach(item => {
+            // Calcula os minutos de espera
+            const agora = new Date();
+            const criado = new Date(item.criado_em.replace(' ', 'T')); // Formata para o JS entender
+            const diffMins = Math.floor((agora - criado) / 60000);
+
+            // Define a cor da borda baseada no tempo (mais de 15 min fica vermelho escuro)
+            let bordaCor = diffMins > 15 ? '#dc3545' : '#333';
+
+            // Cria o HTML do card
+            let html = `
+                <div class="card shadow-sm card-pedido" style="border-left-color: ${bordaCor}">
+                    <div class="card-body p-3">
+                        <div class="d-flex justify-content-between">
+                            <h5 class="fw-bold mb-1">${item.quantidade}x ${item.nome_snapshot}</h5>
+                            <span class="badge bg-dark">Mesa ${item.mesa_numero || '?'}</span>
+                        </div>
+                        <small class="text-muted d-block mb-2">Comanda #${item.comanda_numero} | Há ${diffMins} min</small>
+            `;
+
+            if (item.observacao) {
+                html += `<div class="alert alert-warning p-1 small mb-2"><i class="bi bi-exclamation-circle"></i> Obs: ${item.observacao}</div>`;
+            }
+
+            // Botões de ação dependendo do status atual
+            if (item.status === 'pendente') {
+                html += `<button class="btn btn-warning btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'em_preparo', this)">Iniciar Preparo</button>`;
+                pendentes.innerHTML += html + '</div></div>';
+            }
+            else if (item.status === 'em_preparo') {
+                html += `<button class="btn btn-success btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'pronto', this)">Marcar como Pronto</button>`;
+                preparo.innerHTML += html + '</div></div>';
+            }
+            else if (item.status === 'pronto') {
+                html += `<button class="btn btn-primary btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'entregue', this)">Entregue ao Cliente</button>`;
+                prontos.innerHTML += html + '</div></div>';
+            }
+        });
+
+        // Se uma coluna estiver vazia, coloca um aviso
+        if (pendentes.innerHTML === '') pendentes.innerHTML = '<p class="text-center text-muted mt-4">Nenhum pedido novo.</p>';
+        if (preparo.innerHTML === '') preparo.innerHTML = '<p class="text-center text-muted mt-4">Nada em preparo.</p>';
+        if (prontos.innerHTML === '') prontos.innerHTML = '<p class="text-center text-muted mt-4">Nenhum item pronto.</p>';
+    }
+
+    // Função que chama a API
+    function mudarStatus(itemId, novoStatus, btnElement) {
+        btnElement.innerText = 'Processando...';
+        btnElement.disabled = true;
+
+        fetch(`${BASE_URL}/api/mudarStatusItem`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ item_id: itemId, novo_status: novoStatus })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    // Atualiza o item localmente para não precisar recarregar a página
+                    const item = itensIniciais.find(i => i.id === itemId);
+                    if (item) item.status = novoStatus;
+                    renderizarPainel();
+                } else {
+                    alert('Erro ao atualizar: ' + data.erro);
+                    btnElement.innerText = 'Tentar Novamente';
+                    btnElement.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert('Erro de comunicação.');
+                btnElement.innerText = 'Tentar Novamente';
+                btnElement.disabled = false;
+            });
+    }
+
+    // Renderiza na abertura
+    document.addEventListener("DOMContentLoaded", () => {
+        renderizarPainel();
+
+        // Auto-refresh a cada 30 segundos para pegar novos pedidos
+        setInterval(() => {
+            window.location.reload();
+        }, 30000);
+    });
+</script>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>

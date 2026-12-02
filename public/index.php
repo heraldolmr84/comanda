@@ -1,4 +1,5 @@
 <?php
+session_start();
 // Define a URL base do projeto
 define('BASE_URL', '/comanda');
 
@@ -10,10 +11,10 @@ error_reporting(E_ALL);
 spl_autoload_register(function ($class) {
     // Transforma App\Controllers\MesasController em App/Controllers/MesasController.php
     $file = str_replace('\\', '/', $class) . '.php';
-    
+
     // Caminho base do projeto (um nível acima da pasta public)
     $base_dir = __DIR__ . '/../';
-    
+
     // Verifica se o arquivo existe na raiz do projeto
     if (file_exists($base_dir . $file)) {
         require $base_dir . $file;

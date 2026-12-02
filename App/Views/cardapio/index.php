@@ -27,9 +27,9 @@
                     <div class="card-header bg-dark text-white fw-bold">Novo Produto</div>
                     <div class="card-body">
                         <form action="<?= BASE_URL ?>/cardapio/salvarProduto" method="POST">
-                            <div class="mb-3">
+                            <div class="mb-2">
                                 <label class="form-label">Categoria</label>
-                                <select name="categoria_id" class="form-select" required>
+                                <select name="categoria_id" class="form-select form-select-sm" required>
                                     <option value="">Selecione...</option>
                                     <?php foreach ($categorias as $cat): ?>
                                         <option value="<?= $cat['id'] ?>">
@@ -38,15 +38,57 @@
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Nome do Produto</label>
-                                <input type="text" name="nome" class="form-control" required>
+                            <div class="mb-2">
+                                <label class="form-label">Nome</label>
+                                <input type="text" name="nome" class="form-control form-control-sm" required>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Preço (R$)</label>
-                                <input type="text" name="preco" class="form-control" placeholder="Ex: 15.90" required>
+                            <div class="mb-2">
+                                <label class="form-label">Preço Base (R$)</label>
+                                <input type="text" name="preco" class="form-control form-control-sm"
+                                    placeholder="Ex: 15.90" required>
                             </div>
-                            <button type="submit" class="btn btn-success w-100 fw-bold">Cadastrar Produto</button>
+                            <div class="mb-2">
+                                <label class="form-label">URL da Imagem (Opcional)</label>
+                                <input type="url" name="imagem_url" class="form-control form-control-sm"
+                                    placeholder="https://...">
+                            </div>
+                            <div class="row mb-2">
+                                <div class="col-6">
+                                    <label class="form-label">Tempo Prep. (min)</label>
+                                    <input type="number" name="tempo_preparo_min" class="form-control form-control-sm"
+                                        placeholder="Ex: 15">
+                                </div>
+
+                                <!-- A DIV ESTOQUE COMEÇA AQUI OCULTA E FICA NA COLUNA DA DIREITA -->
+                                <div class="col-6" id="div-estoque" style="display: none;">
+                                    <label class="form-label text-primary fw-bold">Estoque Inicial</label>
+                                    <input type="number" step="1" name="estoque_atual" id="input-estoque"
+                                        class="form-control form-control-sm" placeholder="Ex: 20" disabled>
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch mb-2 mt-3">
+                                <input class="form-check-input" type="checkbox" name="controla_estoque" id="chk-estoque"
+                                    onchange="toggleEstoque()">
+                                <label class="form-check-label small fw-bold" for="chk-estoque">Controlar
+                                    Estoque</label>
+                            </div>
+                            <div class="mb-2 p-2 bg-light border rounded" id="div-estoque" style="display: none;">
+                                <label class="form-label text-primary fw-bold mb-1">Estoque Inicial</label>
+                                <input type="number" step="1" name="estoque_atual" id="input-estoque"
+                                    class="form-control form-control-sm" placeholder="Ex: 20" disabled>
+                            </div>
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" name="vende_por_peso" id="chk-peso">
+                                <label class="form-check-label small" for="chk-peso">Vende por Peso (KG)</label>
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="destaque" id="chk-destaque">
+                                <label class="form-check-label small" for="chk-destaque">Destaque no Cardápio</label>
+                            </div>
+
+                            <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">Cadastrar
+                                Produto</button>
                         </form>
                     </div>
                 </div>
@@ -87,6 +129,8 @@
                                             </a>
                                         </td>
                                         <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                                data-bs-target="#modalVariacao<?= $p['id'] ?>">Variações</button>
                                             <a href="<?= BASE_URL ?>/cardapio/excluirProduto/<?= $p['id'] ?>"
                                                 class="btn btn-sm btn-outline-danger"
                                                 onclick="return confirm('Excluir este produto?');">Excluir</a>
@@ -149,7 +193,65 @@
             </div>
         </div>
     </div>
-
 </div>
+
+<?php foreach ($produtos as $p): ?>
+    <div class="modal fade" id="modalVariacao<?= $p['id'] ?>" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Variações:
+                        <?= $p['nome'] ?>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form action="<?= BASE_URL ?>/cardapio/salvarVariacao" method="POST">
+                        <input type="hidden" name="produto_id" value="<?= $p['id'] ?>">
+                        <div class="row">
+                            <div class="col-6"><input type="text" name="nome" class="form-control form-control-sm"
+                                    placeholder="Ex: 600ml" required></div>
+                            <div class="col-4"><input type="text" name="preco" class="form-control form-control-sm"
+                                    placeholder="Ex: 14.90" required></div>
+                            <div class="col-2"><button type="submit" class="btn btn-primary btn-sm w-100">+</button></div>
+                        </div>
+                    </form>
+                    <hr>
+                    <!-- Aqui você listaria as variações existentes chamando $prodModel->listarVariacoes($p['id']) -->
+                </div>
+            </div>
+        </div>
+    </div>
+<?php endforeach; ?>
+
+<script>
+    function toggleEstoque() {
+        const chkEstoque = document.getElementById('chk-estoque');
+        const chkPeso = document.getElementById('chk-peso');
+        const divEstoque = document.getElementById('div-estoque');
+        const inputEstoque = document.getElementById('input-estoque');
+
+        if (chkEstoque.checked) {
+            divEstoque.style.display = 'block';
+            inputEstoque.disabled = false;
+            chkPeso.checked = false; // Desmarca o peso
+        } else {
+            divEstoque.style.display = 'none';
+            inputEstoque.disabled = true;
+            inputEstoque.value = '';
+        }
+    }
+
+    function togglePeso() {
+        const chkPeso = document.getElementById('chk-peso');
+        const chkEstoque = document.getElementById('chk-estoque');
+
+        if (chkPeso.checked) {
+            chkEstoque.checked = false; // Desmarca o estoque
+            toggleEstoque();
+        }
+    }
+</script>
+
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

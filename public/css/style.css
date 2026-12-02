@@ -15,3 +15,7 @@
 .mesa-card.ocupada {
     background-color: #f8d7da !important;
 }
+
+.mesa-card.reservada {
+    background-color: #fff3cd !important;
+}

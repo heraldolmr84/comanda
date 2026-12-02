@@ -21,10 +21,10 @@ class ComandasController
         // BUSCA OS ITENS JÁ LANÇADOS NESTA COMANDA
         $db = \Core\Database::getInstance();
         $stmt = $db->prepare("
-            SELECT produto_id as id, nome_snapshot as nome, preco_unitario as preco, SUM(quantidade) as quantidade 
+            SELECT produto_id as id, produto_variacao_id as variacao_id, nome_snapshot as nome, preco_unitario as preco, SUM(quantidade) as quantidade 
             FROM comanda_itens 
             WHERE comanda_id = :comanda_id AND status != 'cancelado' 
-            GROUP BY produto_id, nome_snapshot, preco_unitario
+            GROUP BY produto_id, produto_variacao_id, nome_snapshot, preco_unitario
         ");
         $stmt->execute(['comanda_id' => $comanda['id']]);
         $itensExistentes = $stmt->fetchAll();

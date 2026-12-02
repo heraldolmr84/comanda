@@ -1,35 +1,63 @@
-function abrirComanda(mesaId, numeroMesa, isOcupada) {
+function abrirComanda(mesaId, numeroMesa, isOcupada, statusAtual) {
     if (isOcupada) {
-        // Se a mesa já estiver ocupada, futuramente redirecionaremos para a tela de pedidos
         window.location.href = `${BASE_URL}/comandas/lancar/${mesaId}`;
         return;
     }
 
-    if (confirm(`Deseja abrir uma nova comanda para a Mesa ${numeroMesa}?`)) {
-        // Muda o cursor para "carregando"
-        document.body.style.cursor = 'wait';
+    // Se estiver reservada, avisa o garçom
+    if (statusAtual === 'reservada') {
+        if (!confirm(`A Mesa ${numeroMesa} está RESERVADA. Deseja ocupá-la agora para os clientes que chegaram?`)) {
+            return;
+        }
+    } else {
+        if (!confirm(`Deseja abrir uma nova comanda para a Mesa ${numeroMesa}?`)) {
+            return;
+        }
+    }
 
-        fetch(`${BASE_URL}/api/abrirComanda/${mesaId}`, {
-            method: 'POST',
-            headers: {
-                'Accept': 'application/json'
+    document.body.style.cursor = 'wait';
+
+    fetch(`${BASE_URL}/api/abrirComanda/${mesaId}`, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    })
+        .then(response => response.json())
+        .then(data => {
+            document.body.style.cursor = 'default';
+            if (data.success) {
+                window.location.href = `${BASE_URL}/comandas/lancar/${mesaId}`; // Vai direto para a tela de pedidos
+            } else {
+                alert('Aviso: ' + data.erro);
             }
         })
-            .then(response => response.json())
-            .then(data => {
-                document.body.style.cursor = 'default';
+        .catch(error => {
+            document.body.style.cursor = 'default';
+            alert('Erro de comunicação com o servidor.');
+        });
+}
 
-                if (data.success) {
-                    // Se deu certo, recarrega a página para mostrar o novo status
-                    window.location.reload();
-                } else {
-                    alert('Aviso: ' + data.erro);
-                }
-            })
-            .catch(error => {
-                document.body.style.cursor = 'default';
-                alert('Erro de comunicação com o servidor. Verifique o console.');
-                console.error('Erro:', error);
-            });
-    }
+// Função para Reservar / Liberar Mesa
+function alternarReserva(mesaId, event) {
+    // Impede que o clique no botão abra a comanda da mesa
+    event.stopPropagation();
+
+    document.body.style.cursor = 'wait';
+
+    fetch(`${BASE_URL}/api/alternarReserva/${mesaId}`, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' }
+    })
+        .then(response => response.json())
+        .then(data => {
+            document.body.style.cursor = 'default';
+            if (data.success) {
+                window.location.reload(); // Recarrega para atualizar a cor
+            } else {
+                alert('Erro: ' + data.erro);
+            }
+        })
+        .catch(error => {
+            document.body.style.cursor = 'default';
+            alert('Erro de comunicação com o servidor.');
+        });
 }
