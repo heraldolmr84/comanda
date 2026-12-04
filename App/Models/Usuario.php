@@ -43,6 +43,27 @@ class Usuario
         ]);
     }
 
+    public function atualizar($dados)
+    {
+        // Prepara a query base (sem a senha)
+        $sql = "UPDATE usuarios SET nome = :nome, email = :email, perfil = :perfil WHERE id = :id";
+        $params = [
+            'nome' => $dados['nome'],
+            'email' => $dados['email'],
+            'perfil' => $dados['perfil'],
+            'id' => $dados['id']
+        ];
+
+        // Se o usuário digitou uma nova senha, adiciona no SQL e no array
+        if (!empty($dados['senha'])) {
+            $sql = "UPDATE usuarios SET nome = :nome, email = :email, perfil = :perfil, senha_hash = :senha WHERE id = :id";
+            $params['senha'] = password_hash($dados['senha'], PASSWORD_DEFAULT);
+        }
+
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute($params);
+    }
+
     public function alternarStatus($id)
     {
         // Em vez de deletar (o que quebraria o histórico de comandas), apenas inativamos

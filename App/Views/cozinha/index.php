@@ -1,7 +1,17 @@
 <?php require_once __DIR__ . '/../layouts/header.php'; ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2 class="fw-bold text-white bg-dark p-2 rounded"><i class="bi bi-fire"></i> Painel da Cozinha / Bar</h2>
+    <div>
+        <h2 class="fw-bold text-white bg-dark p-2 rounded d-inline-block"><i class="bi bi-fire"></i> KDS -
+            <?= ucfirst($setorAtual) ?>
+        </h2>
+        <div class="btn-group ms-3">
+            <a href="<?= BASE_URL ?>/cozinha/index/cozinha"
+                class="btn btn-outline-dark <?= $setorAtual == 'cozinha' ? 'active' : '' ?>">Cozinha</a>
+            <a href="<?= BASE_URL ?>/cozinha/index/bar"
+                class="btn btn-outline-dark <?= $setorAtual == 'bar' ? 'active' : '' ?>">Bar</a>
+        </div>
+    </div>
     <a href="<?= BASE_URL ?>/" class="btn btn-outline-light border-dark text-dark">Voltar ao Salão</a>
 </div>
 
@@ -51,29 +61,23 @@
 </style>
 
 <script>
-    // Pega os itens do PHP e transforma em JSON para o JS
-    const itensIniciais = <?= json_encode($itens) ?>;
+    // Pega os itens do PHP e transforma em JSON
+    const itensIniciais = <?= json_encode($itens ?? []) ?>;
 
     function renderizarPainel() {
         const pendentes = document.getElementById('coluna-pendente');
         const preparo = document.getElementById('coluna-preparo');
         const prontos = document.getElementById('coluna-pronto');
 
-        // Limpa as colunas
         pendentes.innerHTML = '';
         preparo.innerHTML = '';
         prontos.innerHTML = '';
 
         itensIniciais.forEach(item => {
-            // Calcula os minutos de espera
-            const agora = new Date();
-            const criado = new Date(item.criado_em.replace(' ', 'T')); // Formata para o JS entender
-            const diffMins = Math.floor((agora - criado) / 60000);
-
-            // Define a cor da borda baseada no tempo (mais de 15 min fica vermelho escuro)
+            // O tempo já vem calculado do banco de dados
+            let diffMins = Math.floor(item.minutos_espera) || 0;
             let bordaCor = diffMins > 15 ? '#dc3545' : '#333';
 
-            // Cria o HTML do card
             let html = `
                 <div class="card shadow-sm card-pedido" style="border-left-color: ${bordaCor}">
                     <div class="card-body p-3">
@@ -88,7 +92,6 @@
                 html += `<div class="alert alert-warning p-1 small mb-2"><i class="bi bi-exclamation-circle"></i> Obs: ${item.observacao}</div>`;
             }
 
-            // Botões de ação dependendo do status atual
             if (item.status === 'pendente') {
                 html += `<button class="btn btn-warning btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'em_preparo', this)">Iniciar Preparo</button>`;
                 pendentes.innerHTML += html + '</div></div>';
@@ -103,13 +106,11 @@
             }
         });
 
-        // Se uma coluna estiver vazia, coloca um aviso
         if (pendentes.innerHTML === '') pendentes.innerHTML = '<p class="text-center text-muted mt-4">Nenhum pedido novo.</p>';
         if (preparo.innerHTML === '') preparo.innerHTML = '<p class="text-center text-muted mt-4">Nada em preparo.</p>';
         if (prontos.innerHTML === '') prontos.innerHTML = '<p class="text-center text-muted mt-4">Nenhum item pronto.</p>';
     }
 
-    // Função que chama a API
     function mudarStatus(itemId, novoStatus, btnElement) {
         btnElement.innerText = 'Processando...';
         btnElement.disabled = true;
@@ -122,12 +123,11 @@
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    // Atualiza o item localmente para não precisar recarregar a página
                     const item = itensIniciais.find(i => i.id === itemId);
                     if (item) item.status = novoStatus;
                     renderizarPainel();
                 } else {
-                    alert('Erro ao atualizar: ' + data.erro);
+                    alert('Erro: ' + data.erro);
                     btnElement.innerText = 'Tentar Novamente';
                     btnElement.disabled = false;
                 }
@@ -139,11 +139,9 @@
             });
     }
 
-    // Renderiza na abertura
+    // Roda ao carregar a tela e atualiza a cada 30 segundos
     document.addEventListener("DOMContentLoaded", () => {
         renderizarPainel();
-
-        // Auto-refresh a cada 30 segundos para pegar novos pedidos
         setInterval(() => {
             window.location.reload();
         }, 30000);

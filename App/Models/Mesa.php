@@ -21,7 +21,9 @@ class Mesa
             FROM mesas m
             LEFT JOIN comandas c ON c.mesa_id = m.id AND c.status IN ('aberta', 'aguardando_pagamento')
             WHERE m.estabelecimento_id = :estab AND m.excluido_em IS NULL
-            ORDER BY m.numero ASC
+            ORDER BY 
+                NULLIF(regexp_replace(m.numero, '\D', '', 'g'), '')::int ASC NULLS LAST, 
+                m.numero ASC
         ");
         $stmt->execute(['estab' => $estabelecimento_id]);
         return $stmt->fetchAll();

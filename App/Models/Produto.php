@@ -14,51 +14,102 @@ class Produto
 
     public function listarTodos($estabelecimento_id = 1)
     {
+        // Troquei os campos específicos por p.* para trazer tudo
         $stmt = $this->db->prepare("
-            SELECT p.id, p.nome, p.preco, p.disponivel, c.nome AS categoria_nome 
+            SELECT p.*, c.nome AS categoria_nome 
             FROM produtos p
             JOIN categorias c ON c.id = p.categoria_id
             WHERE p.estabelecimento_id = :estab AND p.excluido_em IS NULL
             ORDER BY c.nome ASC, p.nome ASC
         ");
         $stmt->execute(['estab' => $estabelecimento_id]);
-        return $stmt->fetchAll();
+        $produtos = $stmt->fetchAll();
+
+        foreach ($produtos as &$prod) {
+            $stmtVar = $this->db->prepare("SELECT id, nome, preco, controla_estoque, estoque_atual FROM produto_variacoes WHERE produto_id = :id AND excluido_em IS NULL ORDER BY id ASC");
+            $stmtVar->execute(['id' => $prod['id']]);
+            $prod['variacoes'] = $stmtVar->fetchAll();
+        }
+        return $produtos;
     }
 
-        public function criar($dados) {
+    public function criar($dados)
+    {
         $controla = isset($dados['controla_estoque']) ? 'true' : 'false';
         $por_peso = isset($dados['vende_por_peso']) ? 'true' : 'false';
         $destaque = isset($dados['destaque']) ? 'true' : 'false';
-        
+
         // Se controla estoque for 'true' e tiver valor, usa o valor. Senão, envia NULL.
-        $estoque = ($controla === 'true' && isset($dados['estoque_atual']) && $dados['estoque_atual'] !== '') 
-                   ? (float)$dados['estoque_atual'] 
-                   : null;
+        $estoque = ($controla === 'true' && isset($dados['estoque_atual']) && $dados['estoque_atual'] !== '')
+            ? (float) $dados['estoque_atual']
+            : null;
 
         $stmt = $this->db->prepare("
             INSERT INTO produtos (
                 estabelecimento_id, categoria_id, nome, preco, 
                 controla_estoque, estoque_atual, vende_por_peso, 
-                tempo_preparo_min, destaque, imagem_url
+                tempo_preparo_min, destaque, imagem_url, setor_producao
             ) VALUES (
                 1, :cat, :nome, :preco, 
                 :controla, :estoque, :por_peso, 
-                :tempo, :destaque, :imagem
+                :tempo, :destaque, :imagem, :setor
             )
         ");
-        
+
         return $stmt->execute([
-            'cat'       => $dados['categoria_id'],
-            'nome'      => $dados['nome'],
-            'preco'     => $dados['preco'],
-            'controla'  => $controla, // Envia 'true' ou 'false'
-            'estoque'   => $estoque,
-            'por_peso'  => $por_peso, // Envia 'true' ou 'false'
-            'tempo'     => !empty($dados['tempo_preparo_min']) ? (int)$dados['tempo_preparo_min'] : null,
-            'destaque'  => $destaque, // Envia 'true' ou 'false'
-            'imagem'    => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null
+            'cat' => $dados['categoria_id'],
+            'nome' => $dados['nome'],
+            'preco' => $dados['preco'],
+            'controla' => $controla, // Envia 'true' ou 'false'
+            'estoque' => $estoque,
+            'por_peso' => $por_peso, // Envia 'true' ou 'false'
+            'tempo' => !empty($dados['tempo_preparo_min']) ? (int) $dados['tempo_preparo_min'] : null,
+            'destaque' => $destaque, // Envia 'true' ou 'false'
+            'imagem' => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null,
+            'setor' => $dados['setor_producao']
         ]);
     }
+
+    public function atualizar($dados)
+    {
+        $controla = isset($dados['controla_estoque']) ? 'true' : 'false';
+        $por_peso = isset($dados['vende_por_peso']) ? 'true' : 'false';
+        $destaque = isset($dados['destaque']) ? 'true' : 'false';
+
+        $estoque = ($controla === 'true' && isset($dados['estoque_atual']) && $dados['estoque_atual'] !== '')
+            ? (float) $dados['estoque_atual']
+            : null;
+
+        $stmt = $this->db->prepare("
+            UPDATE produtos SET
+                categoria_id = :cat,
+                nome = :nome,
+                preco = :preco,
+                controla_estoque = :controla,
+                estoque_atual = :estoque,
+                vende_por_peso = :por_peso,
+                tempo_preparo_min = :tempo,
+                destaque = :destaque,
+                setor_producao = :setor,
+                imagem_url = :imagem
+            WHERE id = :id
+        ");
+
+        return $stmt->execute([
+            'cat' => $dados['categoria_id'],
+            'nome' => $dados['nome'],
+            'preco' => $dados['preco'],
+            'controla' => $controla,
+            'estoque' => $estoque,
+            'por_peso' => $por_peso,
+            'tempo' => !empty($dados['tempo_preparo_min']) ? (int) $dados['tempo_preparo_min'] : null,
+            'destaque' => $destaque,
+            'setor' => $dados['setor_producao'],
+            'imagem' => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null,
+            'id' => $dados['id']
+        ]);
+    }
+
     public function alternarDisponibilidade($id)
     {
         // O produto não é apagado, apenas marcado como indisponível (esgotado)
@@ -72,10 +123,26 @@ class Produto
         return $stmt->execute(['id' => $id]);
     }
 
-    public function adicionarVariacao($produto_id, $nome, $preco)
+    public function adicionarVariacao($produto_id, $nome, $preco, $controla, $estoque)
     {
-        $stmt = $this->db->prepare("INSERT INTO produto_variacoes (produto_id, nome, preco) VALUES (:prod, :nome, :preco)");
-        return $stmt->execute(['prod' => $produto_id, 'nome' => $nome, 'preco' => $preco]);
+        // Converte o booleano do PHP para string que o PostgreSQL entende
+        $controlaStr = $controla ? 'true' : 'false';
+
+        // Se não controla estoque, envia NULL. Se controla, envia o número.
+        $estoqueFinal = $controla ? $estoque : null;
+
+        $stmt = $this->db->prepare("
+            INSERT INTO produto_variacoes (produto_id, nome, preco, controla_estoque, estoque_atual) 
+            VALUES (:prod, :nome, :preco, :controla, :estoque)
+        ");
+
+        return $stmt->execute([
+            'prod' => $produto_id,
+            'nome' => $nome,
+            'preco' => $preco,
+            'controla' => $controlaStr,
+            'estoque' => $estoqueFinal
+        ]);
     }
 
     public function listarVariacoes($produto_id)

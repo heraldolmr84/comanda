@@ -59,6 +59,8 @@ class ApiController
         $json = file_get_contents('php://input');
         $dados = json_decode($json, true);
 
+        $cartao = $dados['cartao'] ?? '1';
+
         if (!$dados || empty($dados['itens'])) {
             http_response_code(400);
             echo json_encode(['success' => false, 'erro' => 'Nenhum item recebido.']);
@@ -72,7 +74,7 @@ class ApiController
             $db = Database::getInstance();
             $db->beginTransaction();
 
-            // Agrupa por produto_id E produto_variacao_id
+            // 1. Busca o que JÁ EXISTE no banco para esta comanda
             $stmtExist = $db->prepare("
                 SELECT produto_id, produto_variacao_id, SUM(quantidade) as qtd_total 
                 FROM comanda_itens 
@@ -81,7 +83,6 @@ class ApiController
             ");
             $stmtExist->execute(['comanda_id' => $comanda_id]);
 
-            // Monta um array associativo com chave composta: "ID_PRODUTO_ID_VARIACAO"
             $itensNoBanco = [];
             while ($row = $stmtExist->fetch(\PDO::FETCH_ASSOC)) {
                 $varId = $row['produto_variacao_id'] ?? 'null';
@@ -89,12 +90,15 @@ class ApiController
                 $itensNoBanco[$chave] = (float) $row['qtd_total'];
             }
 
+            // >>> MÁGICA AQUI (1): Busca também o setor do produto
+            $stmtProduto = $db->prepare("SELECT nome, preco, setor_producao FROM produtos WHERE id = :id");
+
+            // >>> MÁGICA AQUI (2): A query de insert agora inclui status e data de entrega
             $stmtInsert = $db->prepare("
                 INSERT INTO comanda_itens 
-                (comanda_id, produto_id, produto_variacao_id, nome_snapshot, quantidade, preco_unitario, criado_por) 
-                VALUES (:comanda_id, :produto_id, :variacao_id, :nome, :qtd, :preco, :criado_por)
+                (comanda_id, produto_id, produto_variacao_id, nome_snapshot, quantidade, preco_unitario, criado_por, status, entregue_em, identificador_comanda) 
+                VALUES (:comanda_id, :produto_id, :variacao_id, :nome, :qtd, :preco, :criado_por, :status, :entregue_em, :cartao)
             ");
-
 
             foreach ($itens as $item) {
                 $qtdNoCarrinho = (float) $item['quantidade'];
@@ -103,21 +107,29 @@ class ApiController
                 $varKey = $variacaoId ?? 'null';
                 $chave = $item['id'] . '_' . $varKey;
                 $qtdNoBanco = $itensNoBanco[$chave] ?? 0;
-
-                // A DIFERENÇA é o que realmente precisa ser inserido
                 $qtdParaInserir = $qtdNoCarrinho - $qtdNoBanco;
 
                 if ($qtdParaInserir > 0) {
+                    $stmtProduto->execute(['id' => $item['id']]);
+                    $produtoDb = $stmtProduto->fetch();
+
+                    if (!$produtoDb) {
+                        throw new \Exception("Produto ID {$item['id']} não encontrado.");
+                    }
+
                     // Busca o preço correto (na variação ou no produto base)
                     if ($variacaoId) {
                         $stmtPreco = $db->prepare("SELECT preco FROM produto_variacoes WHERE id = :id");
                         $stmtPreco->execute(['id' => $variacaoId]);
                         $precoDb = $stmtPreco->fetch()['preco'];
                     } else {
-                        $stmtPreco = $db->prepare("SELECT preco FROM produtos WHERE id = :id");
-                        $stmtPreco->execute(['id' => $item['id']]);
-                        $precoDb = $stmtPreco->fetch()['preco'];
+                        $precoDb = $produtoDb['preco'];
                     }
+
+                    // >>> MÁGICA AQUI (3): Define o status inicial
+                    // Se for 'direto', já entra como 'entregue'. Se for cozinha/bar, entra como 'pendente'
+                    $statusInicial = ($produtoDb['setor_producao'] === 'direto') ? 'entregue' : 'pendente';
+                    $dataEntrega = ($statusInicial === 'entregue') ? date('Y-m-d H:i:s') : null;
 
                     $stmtInsert->execute([
                         'comanda_id' => $comanda_id,
@@ -126,7 +138,10 @@ class ApiController
                         'nome' => $item['nome'],
                         'qtd' => $qtdParaInserir,
                         'preco' => $precoDb,
-                        'criado_por' => $_SESSION['usuario_id'] // <-- A chave que estava faltando
+                        'criado_por' => $_SESSION['usuario_id'],
+                        'status' => $statusInicial,
+                        'entregue_em' => $dataEntrega,
+                        'cartao' => $cartao
                     ]);
                 }
             }
@@ -147,26 +162,26 @@ class ApiController
         $json = file_get_contents('php://input');
         $dados = json_decode($json, true);
 
-        if ($dados['valor'] <= 0) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'erro' => 'O valor do pagamento deve ser maior que zero.']);
-            return;
-        }
-
         if (!$dados || empty($dados['comanda_id'])) {
             http_response_code(400);
             echo json_encode(['success' => false, 'erro' => 'Dados inválidos.']);
             return;
         }
 
+        if ($dados['valor'] <= 0) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'erro' => 'O valor do pagamento deve ser maior que zero.']);
+            return;
+        }
+
         try {
             $db = Database::getInstance();
 
-            // O trigger do banco vai fechar a comanda e liberar a mesa automaticamente!
+            // Insere o pagamento com o identificador do cartão
             $stmt = $db->prepare("
                 INSERT INTO pagamentos 
-                (comanda_id, forma_pagamento, valor, valor_recebido, registrado_por) 
-                VALUES (:comanda_id, :forma, :valor, :recebido, :registrado_por)
+                (comanda_id, forma_pagamento, valor, valor_recebido, registrado_por, identificador_comanda) 
+                VALUES (:comanda_id, :forma, :valor, :recebido, :registrado_por, :cartao)
             ");
 
             $stmt->execute([
@@ -174,10 +189,16 @@ class ApiController
                 'forma' => $dados['forma_pagamento'],
                 'valor' => $dados['valor'],
                 'recebido' => $dados['valor_recebido'],
-                'registrado_por' => $_SESSION['usuario_id']
+                'registrado_por' => $_SESSION['usuario_id'],
+                'cartao' => $dados['cartao'] ?? 'TODOS'
             ]);
 
-            echo json_encode(['success' => true]);
+            // Verifica se o trigger do banco fechou a comanda
+            $stmtStatus = $db->prepare("SELECT status FROM comandas WHERE id = :id");
+            $stmtStatus->execute(['id' => $dados['comanda_id']]);
+            $statusComanda = $stmtStatus->fetch()['status'];
+
+            echo json_encode(['success' => true, 'fechada' => ($statusComanda === 'fechada')]);
 
         } catch (\Exception $e) {
             http_response_code(500);
@@ -308,6 +329,45 @@ class ApiController
 
             echo json_encode(['success' => true]);
 
+        } catch (\Exception $e) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
+        }
+    }
+
+    public function cancelarItensEnviados()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $json = file_get_contents('php://input');
+        $dados = json_decode($json, true);
+
+        if (!$dados || empty($dados['item_ids'])) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'erro' => 'Nenhum item selecionado.']);
+            return;
+        }
+
+        try {
+            $db = Database::getInstance();
+
+            // Garante que o recebido é um array válido
+            $ids_array = $dados['item_ids'];
+            if (is_string($ids_array)) {
+                $ids_array = json_decode($ids_array, true);
+            }
+
+            if (empty($ids_array) || !is_array($ids_array)) {
+                throw new \Exception('IDs de itens inválidos.');
+            }
+
+            // Transforma [1, 2, 3] em "1,2,3" para o SQL
+            $ids = implode(',', array_map('intval', $ids_array));
+
+            // Atualiza o status no banco
+            $stmt = $db->prepare("UPDATE comanda_itens SET status = 'cancelado', cancelado_em = now() WHERE id IN ($ids)");
+            $stmt->execute();
+
+            echo json_encode(['success' => true]);
         } catch (\Exception $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);

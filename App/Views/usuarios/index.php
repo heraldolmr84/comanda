@@ -12,6 +12,13 @@
     </div>
 <?php endif; ?>
 
+<?php if (isset($_GET['msg']) && $_GET['msg'] == 'editado'): ?>
+    <div class="alert alert-info alert-dismissible fade show">
+        Usuário atualizado com sucesso!
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+<?php endif; ?>
+
 <?php if (isset($erro)): ?>
     <div class="alert alert-danger"><?= $erro ?></div>
 <?php endif; ?>
@@ -77,6 +84,8 @@
                                     </span>
                                 </td>
                                 <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                                        data-bs-target="#modalEditarUser<?= $user['id'] ?>">Editar</button>
                                     <a href="<?= BASE_URL ?>/usuarios/status/<?= $user['id'] ?>"
                                         class="btn btn-sm btn-outline-<?= $user['ativo'] ? 'danger' : 'success' ?>">
                                         <?= $user['ativo'] ? 'Inativar' : 'Reativar' ?>
@@ -90,5 +99,53 @@
         </div>
     </div>
 </div>
+
+<?php foreach ($usuarios as $user): ?>
+    <!-- Modal de Edição de Usuário -->
+    <div class="modal fade" id="modalEditarUser<?= $user['id'] ?>" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-person-gear"></i> Editar Usuário</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="<?= BASE_URL ?>/usuarios/editar" method="POST">
+                    <input type="hidden" name="id" value="<?= $user['id'] ?>">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Nome Completo</label>
+                            <input type="text" name="nome" class="form-control" value="<?= $user['nome'] ?>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">E-mail</label>
+                            <input type="email" name="email" class="form-control" value="<?= $user['email'] ?>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Perfil de Acesso</label>
+                            <select name="perfil" class="form-select" required>
+                                <option value="garcom" <?= $user['perfil'] == 'garcom' ? 'selected' : '' ?>>Garçom</option>
+                                <option value="caixa" <?= $user['perfil'] == 'caixa' ? 'selected' : '' ?>>Caixa</option>
+                                <option value="cozinha" <?= $user['perfil'] == 'cozinha' ? 'selected' : '' ?>>Cozinha</option>
+                                <option value="gerente" <?= $user['perfil'] == 'gerente' ? 'selected' : '' ?>>Gerente</option>
+                                <option value="admin" <?= $user['perfil'] == 'admin' ? 'selected' : '' ?>>Administrador
+                                </option>
+                            </select>
+                        </div>
+                        <div class="mb-3 border-top pt-3">
+                            <label class="form-label text-primary fw-bold">Nova Senha (Opcional)</label>
+                            <input type="password" name="senha" class="form-control"
+                                placeholder="Deixe em branco para não alterar">
+                            <small class="text-muted">Só preencha se quiser redefinir a senha deste funcionário.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary fw-bold">Salvar Alterações</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+<?php endforeach; ?>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>

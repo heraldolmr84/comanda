@@ -40,6 +40,27 @@ class UsuariosController
         exit;
     }
 
+    public function editar()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $usuarioModel = new Usuario();
+            try {
+                $usuarioModel->atualizar($_POST);
+                // Redireciona com uma mensagem de sucesso
+                header('Location: ' . BASE_URL . '/usuarios?msg=editado');
+                exit;
+            } catch (\Exception $e) {
+                // Se o e-mail já existir em outro usuário, o banco bloqueia e cai aqui
+                $erro = "Erro ao editar: O e-mail já está em uso por outro usuário.";
+                $usuarios = $usuarioModel->listarTodos(1);
+                require_once __DIR__ . '/../Views/usuarios/index.php';
+                return;
+            }
+        }
+        header('Location: ' . BASE_URL . '/usuarios');
+        exit;
+    }
+
     public function status($id)
     {
         $usuarioModel = new Usuario();
