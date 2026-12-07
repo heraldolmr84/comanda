@@ -51,6 +51,16 @@ class Categoria
         ]);
     }
 
+    public function atualizar($id, $nome, $categoria_pai_id = null)
+    {
+        $stmt = $this->db->prepare("UPDATE categorias SET nome = :nome, categoria_pai_id = :pai WHERE id = :id");
+        return $stmt->execute([
+            'nome' => $nome,
+            'pai' => !empty($categoria_pai_id) ? $categoria_pai_id : null,
+            'id' => $id
+        ]);
+    }
+
     public function excluir($id)
     {
         $stmt = $this->db->prepare("UPDATE categorias SET excluido_em = now() WHERE id = :id");

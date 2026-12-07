@@ -11,6 +11,11 @@ class MesasController
     {
         $mesaModel = new Mesa();
         $mesas = $mesaModel->listarTodas(1);
+
+        // Verifica o caixa
+        $caixaModel = new \App\Models\Caixa();
+        $caixa_aberto = $caixaModel->getSessaoAberta() !== false;
+
         require_once __DIR__ . '/../Views/mesas/index.php';
     }
 

@@ -151,4 +151,19 @@ class Produto
         $stmt->execute(['prod' => $produto_id]);
         return $stmt->fetchAll();
     }
+
+    public function listarPorPeso($estabelecimento_id = 1)
+    {
+        $stmt = $this->db->prepare("
+            SELECT p.id, p.nome, p.preco, c.nome AS categoria
+            FROM produtos p
+            JOIN categorias c ON c.id = p.categoria_id
+            WHERE p.estabelecimento_id = :estab 
+              AND p.vende_por_peso = true 
+              AND p.ativo = true AND p.disponivel = true AND p.excluido_em IS NULL
+            ORDER BY c.nome, p.nome
+        ");
+        $stmt->execute(['estab' => $estabelecimento_id]);
+        return $stmt->fetchAll();
+    }
 }

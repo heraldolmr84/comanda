@@ -15,6 +15,9 @@
         <button class="nav-link fw-bold" id="categorias-tab" data-bs-toggle="tab" data-bs-target="#categorias"
             type="button" role="tab"><i class="bi bi-tags"></i> Categorias</button>
     </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-bold" id="adicionais-tab" data-bs-toggle="tab" data-bs-target="#adicionais" type="button" role="tab"><i class="bi bi-plus-circle"></i> Adicionais / Sabores</button>        
+    </li>
 </ul>
 
 <div class="tab-content" id="myTabContent">
@@ -202,6 +205,7 @@
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditarCat<?= $c['id'] ?>">Editar</button>
                                             <a href="<?= BASE_URL ?>/cardapio/excluirCategoria/<?= $c['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Excluir categoria?');">Excluir</a>
                                         </td>
                                     </tr>
@@ -213,6 +217,172 @@
             </div>
         </div>
     </div>
+
+      <!-- ABA DE ADICIONAIS -->
+  <div class="tab-pane fade" id="adicionais" role="tabpanel">
+    <div class="row">
+             
+      <!-- Formulário de Novo Grupo -->
+      <div class="col-md-4">
+        <div class="card shadow-sm border-0 mb-3">
+            <div class="card-header bg-dark text-white fw-bold">Novo Grupo de Adicionais</div>
+            <div class="card-body">
+                <form action="<?= BASE_URL ?>/cardapio/salvarGrupo" method="POST">
+                    <div class="mb-2">
+                        <label class="form-label">Nome do Grupo</label>
+                        <input type="text" name="nome" class="form-control form-control-sm" placeholder="Ex: Sabores da Pizza" required>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-6">
+                            <label class="form-label">Mín. Escolhas</label>
+                            <input type="number" name="min_escolhas" class="form-control form-control-sm" value="0" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Máx. Escolhas</label>
+                            <input type="number" name="max_escolhas" class="form-control form-control-sm" value="1" required>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Regra de Preço</label>
+                        <select name="regra_calculo" class="form-select form-select-sm">
+                            <option value="soma">Somar os valores (Adicionais)</option>
+                            <option value="maior_valor">Cobrar o Maior Valor (Pizza)</option>
+                            <option value="media">Calcular a Média (Pizza)</option>
+                        </select>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" name="obrigatorio" id="chk-obrig">
+                        <label class="form-check-label small" for="chk-obrig">Escolha Obrigatória</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold btn-sm">Criar Grupo</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Formulário de Novo Item -->
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-success text-white fw-bold">Adicionar Item ao Grupo</div>
+            <div class="card-body">
+                <form action="<?= BASE_URL ?>/cardapio/salvarItemComplemento" method="POST">
+                    <div class="mb-2">
+                        <label class="form-label">Grupo</label>
+                        <select name="grupo_id" class="form-select form-select-sm" required>
+                            <option value="">Selecione...</option>
+                            <?php foreach ($grupos_complementos as $g): ?>
+                                <option value="<?= $g['id'] ?>"><?= $g['nome'] ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Nome do Item</label>
+                        <input type="text" name="nome" class="form-control form-control-sm" placeholder="Ex: Bacon" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Preço Adicional (R$)</label>
+                        <input type="text" name="preco" class="form-control form-control-sm" placeholder="Ex: 5.00" required>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100 fw-bold btn-sm">Adicionar Item</button>
+                </form>
+            </div>
+        </div>
+      </div>
+
+      <!-- Lista de Grupos Cadastrados -->
+      <div class="col-md-8">
+        <?php foreach ($grupos_complementos as $grupo): ?>
+                        <div class="card shadow-sm border-0 mb-3">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong><?= $grupo['nome'] ?></strong>
+                        <span class="badge bg-secondary ms-2">Escolha: <?= $grupo['min'] ?> a <?= $grupo['max'] ?></span>
+                        <span class="badge bg-info text-dark ms-1"><?= ucfirst($grupo['regra'] ?? 'soma') ?></span>
+                    </div>
+                    <div>
+                        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalEditarGrupo<?= $grupo['id'] ?>">Editar</button>
+                        <a href="<?= BASE_URL ?>/cardapio/excluirGrupo/<?= $grupo['id'] ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Excluir este grupo?');">Excluir</a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <?php foreach ($grupo['itens'] as $item): ?>
+                                <tr>
+                                    <td class="ps-3"><?= $item['nome'] ?></td>
+                                    <td class="text-end text-success fw-bold">R$ <?= number_format($item['preco'], 2, ',', '.') ?></td>
+                                    <td class="text-end pe-3" style="width: 120px;">
+                                        <button class="btn btn-sm text-primary p-0 me-2" data-bs-toggle="modal" data-bs-target="#modalEditarItem<?= $item['id'] ?>"><i class="bi bi-pencil"></i></button>
+                                        <a href="<?= BASE_URL ?>/cardapio/excluirItemComplemento/<?= $item['id'] ?>" class="btn btn-sm text-danger p-0" onclick="return confirm('Excluir este item?');"><i class="bi bi-trash"></i></a>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Modal Editar Grupo -->
+            <div class="modal fade" id="modalEditarGrupo<?= $grupo['id'] ?>" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form action="<?= BASE_URL ?>/cardapio/editarGrupo" method="POST">
+                            <input type="hidden" name="id" value="<?= $grupo['id'] ?>">
+                            <div class="modal-header bg-primary text-white">
+                                <h5 class="modal-title">Editar Grupo</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-2">
+                                    <label class="form-label">Nome</label>
+                                    <input type="text" name="nome" class="form-control" value="<?= $grupo['nome'] ?>" required>
+                                </div>
+                                <div class="row mb-2">
+                                    <div class="col-6"><label class="form-label">Mín.</label><input type="number" name="min_escolhas" class="form-control" value="<?= $grupo['min'] ?>" required></div>
+                                    <div class="col-6"><label class="form-label">Máx.</label><input type="number" name="max_escolhas" class="form-control" value="<?= $grupo['max'] ?>" required></div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label">Regra de Preço</label>
+                                    <select name="regra_calculo" class="form-select">
+                                        <option value="soma" <?= ($grupo['regra']??'') == 'soma' ? 'selected' : '' ?>>Somar Valores</option>
+                                        <option value="maior_valor" <?= ($grupo['regra']??'') == 'maior_valor' ? 'selected' : '' ?>>Maior Valor</option>
+                                        <option value="media" <?= ($grupo['regra']??'') == 'media' ? 'selected' : '' ?>>Média</option>
+                                    </select>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="obrigatorio" <?= $grupo['obrigatorio'] ? 'checked' : '' ?>>
+                                    <label class="form-check-label">Obrigatório</label>
+                                </div>
+                            </div>
+                            <div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modais Editar Item -->
+            <?php foreach ($grupo['itens'] as $item): ?>
+            <div class="modal fade" id="modalEditarItem<?= $item['id'] ?>" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form action="<?= BASE_URL ?>/cardapio/editarItemComplemento" method="POST">
+                            <input type="hidden" name="id" value="<?= $item['id'] ?>">
+                            <div class="modal-header bg-primary text-white">
+                                <h5 class="modal-title">Editar Item</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-2"><label class="form-label">Nome</label><input type="text" name="nome" class="form-control" value="<?= $item['nome'] ?>" required></div>
+                                <div class="mb-2"><label class="form-label">Preço (R$)</label><input type="text" name="preco" class="form-control" value="<?= number_format($item['preco'], 2, '.', '') ?>" required></div>
+                            </div>
+                            <div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar</button></div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  </div>
 </div>
 
 <?php foreach ($produtos as $p): ?>
@@ -336,6 +506,30 @@
                             <?php endif; ?>
                         </div>
 
+                        <div class="mb-2">
+                            <label class="form-label fw-bold text-primary">Grupos de Adicionais Vinculados</label>
+                            <div class="border rounded p-2 bg-light" style="max-height: 120px; overflow-y: auto;">
+                                <?php 
+                                    // Precisamos buscar na view quais grupos o produto tem. 
+                                    // Como é um teste rápido, vamos listar todos e marcar se estiver no banco.
+                                    $db = \Core\Database::getInstance();
+                                    $stmtVinculo = $db->prepare("SELECT grupo_complemento_id FROM produto_grupos_complementos WHERE produto_id = :id");
+                                    
+                                    foreach ($grupos_complementos as $grupo): 
+                                        $stmtVinculo->execute(['id' => $p['id']]);
+                                        $vinculados = $stmtVinculo->fetchAll(\PDO::FETCH_COLUMN);
+                                        $isChecked = in_array($grupo['id'], $vinculados) ? 'checked' : '';
+                                    ?>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="grupos_vinculados[]" value="<?= $grupo['id'] ?>" id="grupo-<?= $p['id'] ?>-<?= $grupo['id'] ?>" <?= $isChecked ?>>
+                                        <label class="form-check-label small" for="grupo-<?= $p['id'] ?>-<?= $grupo['id'] ?>">
+                                            <?= $grupo['nome'] ?>
+                                        </label>
+                                    </div>
+                                    <?php endforeach; ?>
+                            </div>
+                        </div>
+
                         <div class="row mt-3">
                             <div class="col-md-4">
                                 <div class="form-check form-switch">
@@ -380,6 +574,42 @@
             </div>
         </div>
     </div>
+<?php endforeach; ?>
+
+<?php foreach ($categorias as $c): ?>
+<div class="modal fade" id="modalEditarCat<?= $c['id'] ?>" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title">Editar Categoria</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="<?= BASE_URL ?>/cardapio/editarCategoria" method="POST">
+        <input type="hidden" name="id" value="<?= $c['id'] ?>">
+        <div class="modal-body">
+            <div class="mb-3">
+                <label class="form-label">Nome da Categoria</label>
+                <input type="text" name="nome" class="form-control" value="<?= $c['nome'] ?>" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Categoria Pai (Opcional)</label>
+                <select name="categoria_pai_id" class="form-select">
+                    <option value="">Nenhuma (Principal)</option>
+                    <?php foreach ($categoriasPais as $cp): ?>
+                        <option value="<?= $cp['id'] ?>" <?= $cp['id'] == $c['categoria_pai_id'] ? 'selected' : '' ?>>
+                            <?= $cp['nome'] ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 <?php endforeach; ?>
 
 <script>
@@ -489,6 +719,23 @@
                     });
             });
         });
+    });
+</script>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // Pega o parâmetro 'tab' da URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabName = urlParams.get('tab');
+        
+        if (tabName) {
+            // Encontra o botão da aba e simula o clique para ativá-la
+            const tabButton = document.getElementById(tabName + '-tab');
+            if (tabButton) {
+                const tab = new bootstrap.Tab(tabButton);
+                tab.show();
+            }
+        }
     });
 </script>
 

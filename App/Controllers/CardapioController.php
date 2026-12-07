@@ -11,10 +11,12 @@ class CardapioController
     {
         $catModel = new Categoria();
         $prodModel = new Produto();
+        $compModel = new \App\Models\Complemento();
 
         $categorias = $catModel->listarTodas(1);
         $categoriasPais = $catModel->listarPais(1); // NOVO AQUI
         $produtos = $prodModel->listarTodos(1);
+        $grupos_complementos = $compModel->listarTudo(1);
 
         require_once __DIR__ . '/../Views/cardapio/index.php';
     }
@@ -28,7 +30,23 @@ class CardapioController
             } catch (\Exception $e) {
             }
         }
-        header('Location: ' . BASE_URL . '/cardapio');
+        header('Location: ' . BASE_URL . '/cardapio?tab=categorias');
+        exit;
+    }
+
+    public function editarCategoria()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $id = (int) $_POST['id'];
+            $nome = trim($_POST['nome']);
+            $pai_id = !empty($_POST['categoria_pai_id']) ? (int) $_POST['categoria_pai_id'] : null;
+
+            if ($id > 0 && !empty($nome)) {
+                $catModel = new Categoria();
+                $catModel->atualizar($id, $nome, $pai_id);
+            }
+        }
+        header('Location: ' . BASE_URL . '/cardapio?tab=categorias');
         exit;
     }
 
@@ -36,7 +54,7 @@ class CardapioController
     {
         $catModel = new Categoria();
         $catModel->excluir($id);
-        header('Location: ' . BASE_URL . '/cardapio');
+        header('Location: ' . BASE_URL . '/cardapio?tab=categorias');
         exit;
     }
 
@@ -74,7 +92,7 @@ class CardapioController
             $prodModel = new Produto();
             $prodModel->criar($dados);
         }
-        header('Location: ' . BASE_URL . '/cardapio');
+        header('Location: ' . BASE_URL . '/cardapio?tab=produtos');
         exit;
     }
 
@@ -84,20 +102,32 @@ class CardapioController
             $dados = $_POST;
             $dados['preco'] = str_replace(',', '.', $_POST['preco']);
 
-            // Processa o upload
             $caminhoImagem = $this->processarUpload();
             if ($caminhoImagem) {
-                $dados['imagem_url'] = $caminhoImagem; // Atualiza a imagem
+                $dados['imagem_url'] = $caminhoImagem;
             } else {
-                // Se não enviou nova imagem, precisamos manter a antiga. 
-                // O ideal é buscar do banco, mas para simplificar, o Model deve ignorar se for nulo.
                 unset($dados['imagem_url']);
             }
 
             $prodModel = new Produto();
             $prodModel->atualizar($dados);
+
+            // SALVAR OS GRUPOS VINCULADOS
+            $db = \Core\Database::getInstance();
+            $produto_id = $dados['id'];
+
+            // Limpa os vínculos antigos
+            $db->prepare("DELETE FROM produto_grupos_complementos WHERE produto_id = :id")->execute(['id' => $produto_id]);
+
+            // Insere os novos
+            if (isset($_POST['grupos_vinculados']) && is_array($_POST['grupos_vinculados'])) {
+                $stmt = $db->prepare("INSERT INTO produto_grupos_complementos (produto_id, grupo_complemento_id) VALUES (:prod, :grupo)");
+                foreach ($_POST['grupos_vinculados'] as $grupo_id) {
+                    $stmt->execute(['prod' => $produto_id, 'grupo' => $grupo_id]);
+                }
+            }
         }
-        header('Location: ' . BASE_URL . '/cardapio');
+        header('Location: ' . BASE_URL . '/cardapio?tab=produtos');
         exit;
     }
 
@@ -149,6 +179,97 @@ class CardapioController
         $prodModel = new Produto();
         $prodModel->excluir($id);
         header('Location: ' . BASE_URL . '/cardapio');
+        exit;
+    }
+
+    public function salvarGrupo()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $nome = trim($_POST['nome']);
+            $min = (int) $_POST['min_escolhas'];
+            $max = (int) $_POST['max_escolhas'];
+            $obrigatorio = isset($_POST['obrigatorio']);
+            $regra = $_POST['regra_calculo'] ?? 'soma';
+
+            if (!empty($nome) && $max >= $min) {
+                $db = \Core\Database::getInstance();
+                $stmt = $db->prepare("
+                    INSERT INTO grupos_complementos (estabelecimento_id, nome, min_escolhas, max_escolhas, obrigatorio, regra_calculo) 
+                    VALUES (1, :nome, :min, :max, :obrig, :regra)
+                ");
+                $stmt->execute([
+                    'nome' => $nome,
+                    'min' => $min,
+                    'max' => $max,
+                    'obrig' => $obrigatorio ? 'true' : 'false',
+                    'regra' => $regra
+                ]);
+            }
+        }
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
+        exit;
+    }
+
+    public function salvarItemComplemento()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $grupo_id = (int) $_POST['grupo_id'];
+            $nome = trim($_POST['nome']);
+            $preco = str_replace(',', '.', $_POST['preco']);
+
+            if ($grupo_id > 0 && !empty($nome)) {
+                $compModel = new \App\Models\Complemento();
+                $compModel->criarItem($grupo_id, $nome, $preco);
+            }
+        }
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
+        exit;
+    }
+
+    public function editarGrupo()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $id = (int) $_POST['id'];
+            $nome = trim($_POST['nome']);
+            $min = (int) $_POST['min_escolhas'];
+            $max = (int) $_POST['max_escolhas'];
+            $obrigatorio = isset($_POST['obrigatorio']);
+            $regra = $_POST['regra_calculo'] ?? 'soma';
+
+            $compModel = new \App\Models\Complemento();
+            $compModel->atualizarGrupo($id, $nome, $min, $max, $obrigatorio, $regra);
+        }
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
+        exit;
+    }
+
+    public function excluirGrupo($id)
+    {
+        $compModel = new \App\Models\Complemento();
+        $compModel->excluirGrupo($id);
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
+        exit;
+    }
+
+    public function editarItemComplemento()
+    {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $id = (int) $_POST['id'];
+            $nome = trim($_POST['nome']);
+            $preco = str_replace(',', '.', $_POST['preco']);
+
+            $compModel = new \App\Models\Complemento();
+            $compModel->atualizarItem($id, $nome, $preco);
+        }
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
+        exit;
+    }
+
+    public function excluirItemComplemento($id)
+    {
+        $compModel = new \App\Models\Complemento();
+        $compModel->excluirItem($id);
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
         exit;
     }
 }

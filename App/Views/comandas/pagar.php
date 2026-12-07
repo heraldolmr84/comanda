@@ -7,38 +7,83 @@
                 <h4 class="mb-0">Pagamento - Mesa <?= $comanda['mesa_numero'] ?></h4>
                 <small>Comanda #<?= $comanda['numero'] ?></small>
             </div>
-            
+
             <!-- DESTAQUE DO TOTAL DA CONTA -->
             <div class="card-body text-center bg-light border-bottom py-4">
                 <h5 class="text-muted mb-1">Total Geral da Conta</h5>
-                <h2 class="display-5 fw-bold mb-3 text-primary">R$ <?= number_format($comanda['total'], 2, ',', '.') ?></h2>
-                
+                <h2 class="display-5 fw-bold mb-3 text-primary">R$ <?= number_format($comanda['total'], 2, ',', '.') ?>
+                </h2>
+
                 <div class="d-flex justify-content-between text-muted px-5">
-                    <span>Já Pago: <br><strong class="text-success fs-5">R$ <?= number_format($total_pago, 2, ',', '.') ?></strong></span>
-                    <span>Saldo Restante: <br><strong class="text-danger fs-5">R$ <?= number_format($valor_restante, 2, ',', '.') ?></strong></span>
+                    <span>Já Pago: <br><strong class="text-success fs-5">R$
+                            <?= number_format($total_pago, 2, ',', '.') ?></strong></span>
+                    <span>Saldo Restante: <br><strong class="text-danger fs-5">R$
+                            <?= number_format($valor_restante, 2, ',', '.') ?></strong></span>
                 </div>
             </div>
 
             <!-- AVISO DE ITENS PENDENTES -->
             <?php if (isset($tem_itens_pendentes) && $tem_itens_pendentes): ?>
                 <div class="alert alert-warning mx-3 mt-3 mb-0">
-                    <i class="bi bi-exclamation-triangle-fill"></i> <strong>Atenção:</strong> Existem itens em preparo na cozinha/bar.
+                    <i class="bi bi-exclamation-triangle-fill"></i> <strong>Atenção:</strong> Existem itens em preparo na
+                    cozinha/bar.
                 </div>
             <?php endif; ?>
 
             <!-- HISTÓRICO DE PAGAMENTOS -->
             <?php if (count($pagamentos) > 0): ?>
-            <div class="card-body p-0 bg-light border-bottom">
-                <ul class="list-group list-group-flush">
-                    <?php foreach ($pagamentos as $p): ?>
-                        <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent small">
-                            <span><i class="bi bi-check-circle-fill text-success"></i> <?= ucfirst($p['forma_pagamento']) ?> (Cartão <?= $p['identificador_comanda'] ?>)</span>
-                            <span class="fw-bold">R$ <?= number_format($p['valor'], 2, ',', '.') ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
+                <div class="card-body p-0 bg-light border-bottom">
+                    <ul class="list-group list-group-flush">
+                        <?php foreach ($pagamentos as $p): ?>
+                            <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent small">
+                                <span><i class="bi bi-check-circle-fill text-success"></i> <?= ucfirst($p['forma_pagamento']) ?>
+                                    (Cartão <?= $p['identificador_comanda'] ?>)</span>
+                                <span class="fw-bold">R$ <?= number_format($p['valor'], 2, ',', '.') ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
             <?php endif; ?>
+
+            <div class="card-body bg-light border-bottom">
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Subtotal dos Itens:</span>
+                    <span>R$
+                        <?= number_format($comanda['subtotal'], 2, ',', '.') ?>
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between mb-1">
+                    <span>Taxa de Serviço (10%):</span>
+                    <div>
+                        <span class="me-3">R$
+                            <?= number_format($comanda['taxa_servico'], 2, ',', '.') ?>
+                        </span>
+                        <?php if ($comanda['taxa_servico'] > 0): ?>
+                            <a href="<?= BASE_URL ?>/comandas/removerTaxa/<?= $comanda['id'] ?>"
+                                class="text-danger small text-decoration-none">Remover</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php if ($comanda['couvert_artistico'] > 0): ?>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Cover Artístico:</span>
+                        <div>
+                            <span class="me-3">R$
+                                <?= number_format($comanda['couvert_artistico'], 2, ',', '.') ?>
+                            </span>
+                            <a href="<?= BASE_URL ?>/comandas/removerCover/<?= $comanda['id'] ?>"
+                                class="text-danger small text-decoration-none">Remover</a>
+                        </div>
+                    </div>
+                <?php endif; ?>
+                <hr>
+                <div class="d-flex justify-content-between fw-bold fs-4">
+                    <span>Total:</span>
+                    <span class="text-primary">R$
+                        <?= number_format($comanda['total'], 2, ',', '.') ?>
+                    </span>
+                </div>
+            </div>
 
             <!-- SELEÇÃO DE CARTÕES -->
             <div class="card-body bg-light border-bottom">
@@ -47,14 +92,15 @@
                     <?php if (empty($cartoes_abertos)): ?>
                         <span class="text-muted">Todos os cartões já estão pagos.</span>
                     <?php endif; ?>
-                    
+
                     <?php foreach ($cartoes_abertos as $cf): ?>
-                        <button class="btn btn-outline-primary btn-lg" onclick="selecionarCartao('<?= $cf['identificador'] ?>', <?= $cf['saldo'] ?>)">
+                        <button class="btn btn-outline-primary btn-lg"
+                            onclick="selecionarCartao('<?= $cf['identificador'] ?>', <?= $cf['saldo'] ?>)">
                             Cartão <?= $cf['identificador'] ?><br>
                             <small>Falta R$ <?= number_format($cf['saldo'], 2, ',', '.') ?></small>
                         </button>
                     <?php endforeach; ?>
-                    
+
                     <?php if ($valor_restante > 0): ?>
                         <button class="btn btn-outline-success btn-lg" onclick="selecionarTudo(<?= $valor_restante ?>)">
                             Pagar Tudo<br><small>R$ <?= number_format($valor_restante, 2, ',', '.') ?></small>
@@ -68,7 +114,7 @@
                 <form id="form-pagamento">
                     <input type="hidden" id="falta-original" value="<?= $valor_restante ?>">
                     <input type="hidden" id="comanda-id" value="<?= $comanda['id'] ?>">
-                    
+
                     <div class="mb-3">
                         <label class="form-label fw-bold">Forma de Pagamento</label>
                         <select class="form-select form-select-lg" id="forma-pagamento" required onchange="calcular()">
@@ -81,9 +127,12 @@
 
                     <div class="mb-3">
                         <label class="form-label fw-bold text-primary" id="label-valor">Valor Recebido (R$)</label>
-                        <input type="number" step="0.01" class="form-control form-control-lg" id="valor-entrada" value="<?= number_format($valor_restante, 2, '.', '') ?>" required oninput="calcular()">
+                        <input type="number" step="0.01" class="form-control form-control-lg" id="valor-entrada"
+                            value="<?= number_format($valor_restante, 2, '.', '') ?>" required oninput="calcular()">
                         <div class="form-text text-end">
-                            <a href="#" onclick="document.getElementById('valor-entrada').value = '<?= number_format($valor_restante, 2, '.', '') ?>'; calcular(); return false;">Pagar Saldo Total</a>
+                            <a href="#"
+                                onclick="document.getElementById('valor-entrada').value = '<?= number_format($valor_restante, 2, '.', '') ?>'; calcular(); return false;">Pagar
+                                Saldo Total</a>
                         </div>
                     </div>
 
@@ -126,7 +175,7 @@
         document.getElementById('falta-original').value = valor;
         calcular();
     }
-    
+
     function selecionarTudo(valor) {
         cartaoSelecionado = 'TODOS';
         document.getElementById('valor-entrada').value = valor;
@@ -138,10 +187,10 @@
         let entrada = parseFloat(inputEntrada.value) || 0;
         let falta = parseFloat(document.getElementById('falta-original').value) || 0;
         let forma = selectForma.value;
-        
+
         let abatido = 0;
         let troco = 0;
-        
+
         if (forma === 'dinheiro') {
             labelValor.innerText = "Valor Recebido (R$)";
             if (entrada > falta) {
@@ -158,7 +207,7 @@
             troco = 0;
             valorRecebidoCalculado = abatido;
         }
-        
+
         valorAbatidoCalculado = abatido;
 
         resumoAbatido.innerText = "R$ " + abatido.toFixed(2).replace('.', ',');
@@ -169,7 +218,7 @@
 
     function finalizarPagamento() {
         const comandaId = document.getElementById('comanda-id').value;
-        
+
         if (valorAbatidoCalculado <= 0) {
             alert('O valor deve ser maior que zero.'); return;
         }
@@ -191,27 +240,27 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(dados)
         })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success) {
-                if (data.fechada) {
-                    alert('Pagamento total concluído! Mesa liberada.');
-                    window.location.href = `${BASE_URL}/`;
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    if (data.fechada) {
+                        alert('Pagamento total concluído! Mesa liberada.');
+                        window.location.href = `${BASE_URL}/`;
+                    } else {
+                        alert('Pagamento registrado com sucesso!');
+                        window.location.reload();
+                    }
                 } else {
-                    alert('Pagamento registrado com sucesso!');
-                    window.location.reload();
+                    alert('Erro: ' + data.erro);
+                    btn.innerText = 'Confirmar Pagamento';
+                    btn.disabled = false;
                 }
-            } else {
-                alert('Erro: ' + data.erro);
+            })
+            .catch(err => {
+                alert('Erro de comunicação.');
                 btn.innerText = 'Confirmar Pagamento';
                 btn.disabled = false;
-            }
-        })
-        .catch(err => {
-            alert('Erro de comunicação.');
-            btn.innerText = 'Confirmar Pagamento';
-            btn.disabled = false;
-        });
+            });
     }
 </script>
 

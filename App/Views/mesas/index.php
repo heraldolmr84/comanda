@@ -5,6 +5,15 @@ require_once __DIR__ . '/../layouts/header.php';
 ?>
 
 <div class="container">
+
+    <?php if (!$caixa_aberto): ?>
+        <div class="alert alert-danger d-flex justify-content-between align-items-center shadow-sm">
+            <span class="fs-5"><i class="bi bi-exclamation-octagon-fill"></i> O CAIXA ESTÁ FECHADO. As mesas não podem ser
+                abertas.</span>
+            <a href="<?= BASE_URL ?>/caixa" class="btn btn-dark fw-bold">Abrir Caixa Agora</a>
+        </div>
+    <?php endif; ?>
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2 class="fw-bold">Salão - Mesas</h2>
         <div>
@@ -13,6 +22,12 @@ require_once __DIR__ . '/../layouts/header.php';
             <a href="<?= BASE_URL ?>/usuarios" class="btn btn-dark btn-sm me-3"><i class="bi bi-people"></i> Equipe</a>
             <a href="<?= BASE_URL ?>/cardapio" class="btn btn-dark btn-sm me-3"><i class="bi bi-journal-text"></i>
                 Cardápio</a>
+            <a href="<?= BASE_URL ?>/caixa" class="btn btn-<?= $caixa_aberto ? 'danger' : 'success' ?> btn-sm me-3">
+                <i class="bi bi-safe"></i>
+                <?= $caixa_aberto ? 'Fechar Caixa' : 'Abrir Caixa' ?>
+            </a>
+            <a href="<?= BASE_URL ?>/balanca" class="btn btn-primary btn-sm me-3" target="_blank"><i
+                    class="bi bi-speedometer2"></i> Balança</a>
             <a href="<?= BASE_URL ?>/cozinha" class="btn btn-danger btn-sm me-3" target="_blank"><i
                     class="bi bi-fire"></i> Cozinha</a>
             <span class="badge bg-success">Livre</span>
