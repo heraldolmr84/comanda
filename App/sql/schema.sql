@@ -1,23 +1,13 @@
 -- =====================================================================
 -- SISTEMA: COMANDA DIGITAL (BAR / RESTAURANTE)
--- VERSÃO: FINAL (Todas as Fases + Ajustes de Regras de Negócio)
+-- VERSÃO: FINAL (MVP Completo)
 -- BANCO: PostgreSQL 13+
 -- =====================================================================
 
--- 1. LIMPEZA (CUIDADO: Descomente se quiser recriar do zero)
-/*
-DROP VIEW IF EXISTS vw_fechamento_caixa_dia CASCADE;
-DROP VIEW IF EXISTS vw_produtos_mais_vendidos_dia CASCADE;
-DROP TABLE IF EXISTS eventos_comanda, configuracoes_estabelecimento, pagamentos, 
-comanda_item_complementos, comanda_itens, comandas, comanda_contadores, 
-clientes, produto_grupos_complementos, complementos, grupos_complementos, 
-produto_variacoes, produtos, categorias, mesas, usuarios, estabelecimentos CASCADE;
-*/
-
--- 2. EXTENSÕES E FUNÇÕES BÁSICAS
+-- 0. EXTENSÕES E FUNÇÕES UTILITÁRIAS
 CREATE EXTENSION IF NOT EXISTS unaccent;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE EXTENSION IF NOT EXISTS pgcrypto; -- Necessário para criptografia de senha
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE OR REPLACE FUNCTION tg_set_atualizado_em() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -27,7 +17,7 @@ BEGIN
 END $$;
 
 -- =====================================================================
--- 3. TABELAS DE FUNDAÇÃO (Tenants, Usuários, Mesas)
+-- 1. FUNDAÇÃO (Estabelecimentos, Usuários, Mesas)
 -- =====================================================================
 CREATE TABLE estabelecimentos (
   id            BIGSERIAL PRIMARY KEY,
@@ -75,12 +65,12 @@ CREATE INDEX idx_mesas_estab_status ON mesas (estabelecimento_id, status) WHERE 
 CREATE TRIGGER trg_mesas_upd BEFORE UPDATE ON mesas FOR EACH ROW EXECUTE FUNCTION tg_set_atualizado_em();
 
 -- =====================================================================
--- 4. TABELAS DE CARDÁPIO (Categorias, Produtos, Variações, Complementos)
+-- 2. CARDÁPIO (Categorias, Produtos, Variações, Complementos)
 -- =====================================================================
 CREATE TABLE categorias (
   id                 BIGSERIAL PRIMARY KEY,
   estabelecimento_id BIGINT NOT NULL REFERENCES estabelecimentos(id) ON DELETE CASCADE,
-  categoria_pai_id   BIGINT REFERENCES categorias(id) ON DELETE CASCADE, -- Hierarquia de categorias
+  categoria_pai_id   BIGINT REFERENCES categorias(id) ON DELETE CASCADE,
   nome               VARCHAR(100) NOT NULL,
   descricao          VARCHAR(255),
   ordem              INTEGER NOT NULL DEFAULT 0,
@@ -119,17 +109,17 @@ CREATE INDEX idx_produtos_nome_trgm ON produtos USING GIN (nome gin_trgm_ops) WH
 CREATE TRIGGER trg_produtos_upd BEFORE UPDATE ON produtos FOR EACH ROW EXECUTE FUNCTION tg_set_atualizado_em();
 
 CREATE TABLE produto_variacoes (
-  id             BIGSERIAL PRIMARY KEY,
-  produto_id     BIGINT NOT NULL REFERENCES produtos(id) ON DELETE CASCADE,
-  nome           VARCHAR(100) NOT NULL,
-  preco          NUMERIC(10,2) NOT NULL CHECK (preco >= 0),
+  id               BIGSERIAL PRIMARY KEY,
+  produto_id       BIGINT NOT NULL REFERENCES produtos(id) ON DELETE CASCADE,
+  nome             VARCHAR(100) NOT NULL,
+  preco            NUMERIC(10,2) NOT NULL CHECK (preco >= 0),
   controla_estoque BOOLEAN DEFAULT false,
-  estoque_atual  NUMERIC(12,3) DEFAULT NULL,
-  ordem          INTEGER NOT NULL DEFAULT 0,
-  ativo          BOOLEAN NOT NULL DEFAULT true,
-  criado_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  excluido_em    TIMESTAMPTZ
+  estoque_atual    NUMERIC(12,3) DEFAULT NULL,
+  ordem            INTEGER NOT NULL DEFAULT 0,
+  ativo            BOOLEAN NOT NULL DEFAULT true,
+  criado_em        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  excluido_em      TIMESTAMPTZ
 );
 CREATE UNIQUE INDEX uq_variacoes_nome_por_produto ON produto_variacoes (produto_id, nome) WHERE excluido_em IS NULL;
 CREATE TRIGGER trg_variacoes_upd BEFORE UPDATE ON produto_variacoes FOR EACH ROW EXECUTE FUNCTION tg_set_atualizado_em();
@@ -142,13 +132,13 @@ CREATE TABLE grupos_complementos (
   min_escolhas       SMALLINT NOT NULL DEFAULT 0 CHECK (min_escolhas >= 0),
   max_escolhas       SMALLINT NOT NULL DEFAULT 1 CHECK (max_escolhas >= 1),
   obrigatorio        BOOLEAN NOT NULL DEFAULT false,
+  regra_calculo      VARCHAR(20) DEFAULT 'soma' CHECK (regra_calculo IN ('soma', 'maior_valor', 'media')),
   ordem              INTEGER NOT NULL DEFAULT 0,
   ativo              BOOLEAN NOT NULL DEFAULT true,
   criado_em          TIMESTAMPTZ NOT NULL DEFAULT now(),
   atualizado_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
   excluido_em        TIMESTAMPTZ,
-  CONSTRAINT ck_grupos_min_max CHECK (min_escolhas <= max_escolhas),
-  CONSTRAINT ck_grupos_obrigatorio CHECK (NOT obrigatorio OR min_escolhas >= 1)
+  CONSTRAINT ck_grupos_min_max CHECK (min_escolhas <= max_escolhas)
 );
 CREATE TRIGGER trg_grupos_upd BEFORE UPDATE ON grupos_complementos FOR EACH ROW EXECUTE FUNCTION tg_set_atualizado_em();
 
@@ -174,7 +164,7 @@ CREATE TABLE produto_grupos_complementos (
 );
 
 -- =====================================================================
--- 5. TABELAS OPERACIONAIS (Clientes, Comandas, Itens, Pagamentos)
+-- 3. OPERAÇÃO E FINANCEIRO (Clientes, Caixa, Comandas, Itens, Pagamentos)
 -- =====================================================================
 CREATE TABLE clientes (
   id                 BIGSERIAL PRIMARY KEY,
@@ -195,28 +185,45 @@ CREATE TABLE comanda_contadores (
   ultimo_numero      BIGINT NOT NULL DEFAULT 0
 );
 
+CREATE TABLE sessoes_caixa (
+    id BIGSERIAL PRIMARY KEY,
+    estabelecimento_id BIGINT NOT NULL REFERENCES estabelecimentos(id),
+    usuario_abertura_id BIGINT NOT NULL REFERENCES usuarios(id),
+    usuario_fechamento_id BIGINT REFERENCES usuarios(id),
+    data_abertura TIMESTAMPTZ NOT NULL DEFAULT now(),
+    data_fechamento TIMESTAMPTZ,
+    status VARCHAR(20) NOT NULL DEFAULT 'aberto' CHECK (status IN ('aberto', 'fechado')),
+    valor_cover NUMERIC(10,2) DEFAULT 0,
+    aplicar_taxa BOOLEAN DEFAULT true
+);
+CREATE UNIQUE INDEX uq_caixa_aberto ON sessoes_caixa (estabelecimento_id) WHERE status = 'aberto';
+
 CREATE TABLE comandas (
   id                     BIGSERIAL PRIMARY KEY,
   numero                 BIGINT NOT NULL,
   estabelecimento_id     BIGINT NOT NULL REFERENCES estabelecimentos(id) ON DELETE CASCADE,
   mesa_id                BIGINT REFERENCES mesas(id) ON DELETE RESTRICT,
   cliente_id             BIGINT REFERENCES clientes(id) ON DELETE RESTRICT,
+  cartao_numero          VARCHAR(20) DEFAULT NULL,
   usuario_abertura_id    BIGINT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
   usuario_fechamento_id  BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
   status                 VARCHAR(25) NOT NULL DEFAULT 'aberta' CHECK (status IN ('aberta','aguardando_pagamento','fechada','cancelada')),
   subtotal               NUMERIC(10,2) NOT NULL DEFAULT 0,
   desconto               NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (desconto >= 0),
   taxa_servico           NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (taxa_servico >= 0),
+  aplicar_taxa           BOOLEAN DEFAULT true,
+  couvert_artistico      NUMERIC(10,2) DEFAULT 0,
   total                  NUMERIC(10,2) NOT NULL DEFAULT 0,
   observacao             TEXT,
   aberta_em              TIMESTAMPTZ NOT NULL DEFAULT now(),
   fechada_em             TIMESTAMPTZ,
   atualizado_em          TIMESTAMPTZ NOT NULL DEFAULT now(),
   excluido_em            TIMESTAMPTZ,
-  CONSTRAINT ck_comandas_mesa_ou_cliente CHECK (mesa_id IS NOT NULL OR cliente_id IS NOT NULL)
+  CONSTRAINT ck_comandas_destino CHECK (mesa_id IS NOT NULL OR cliente_id IS NOT NULL OR cartao_numero IS NOT NULL)
 );
 CREATE UNIQUE INDEX uq_comandas_numero_por_estab ON comandas (estabelecimento_id, numero);
 CREATE UNIQUE INDEX uq_comandas_mesa_ativa ON comandas (mesa_id) WHERE mesa_id IS NOT NULL AND status IN ('aberta','aguardando_pagamento');
+CREATE TRIGGER trg_comandas_upd BEFORE UPDATE ON comandas FOR EACH ROW EXECUTE FUNCTION tg_set_atualizado_em();
 
 CREATE TABLE comanda_itens (
   id                    BIGSERIAL PRIMARY KEY,
@@ -230,8 +237,8 @@ CREATE TABLE comanda_itens (
   desconto              NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (desconto >= 0),
   total                 NUMERIC(10,2) NOT NULL DEFAULT 0,
   status                VARCHAR(20) NOT NULL DEFAULT 'pendente' CHECK (status IN ('pendente','em_preparo','pronto','entregue','cancelado')),
-  identificador_comanda VARCHAR(20) DEFAULT '1', -- Cartão de consumo
-  pago                  BOOLEAN DEFAULT false,   -- Flag para controle de split de conta
+  identificador_comanda VARCHAR(20) DEFAULT '1',
+  pago                  BOOLEAN DEFAULT false,
   observacao            TEXT,
   criado_por            BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
   iniciado_em           TIMESTAMPTZ,
@@ -253,32 +260,32 @@ CREATE TABLE comanda_item_complementos (
 );
 
 CREATE TABLE pagamentos (
-  id                  BIGSERIAL PRIMARY KEY,
-  comanda_id          BIGINT NOT NULL REFERENCES comandas(id) ON DELETE RESTRICT,
-  forma_pagamento     VARCHAR(20) NOT NULL CHECK (forma_pagamento IN ('dinheiro','credito','debito','pix','voucher','outro')),
-  valor               NUMERIC(10,2) NOT NULL CHECK (valor > 0),
-  valor_recebido      NUMERIC(10,2) NOT NULL CHECK (valor_recebido >= valor),
-  troco               NUMERIC(10,2) GENERATED ALWAYS AS (valor_recebido - valor) STORED,
-  identificador_comanda VARCHAR(20) DEFAULT 'TODOS', -- Vinculado ao cartão
-  autorizacao         VARCHAR(100),
-  observacao          TEXT,
-  status              VARCHAR(15) NOT NULL DEFAULT 'confirmado' CHECK (status IN ('confirmado','cancelado')),
-  registrado_por      BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
-  cancelado_por       BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
-  cancelado_em        TIMESTAMPTZ,
-  motivo_cancelamento TEXT,
-  criado_em           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  id                    BIGSERIAL PRIMARY KEY,
+  comanda_id            BIGINT NOT NULL REFERENCES comandas(id) ON DELETE RESTRICT,
+  forma_pagamento       VARCHAR(20) NOT NULL CHECK (forma_pagamento IN ('dinheiro','credito','debito','pix','voucher','outro')),
+  valor                 NUMERIC(10,2) NOT NULL CHECK (valor > 0),
+  valor_recebido        NUMERIC(10,2) NOT NULL CHECK (valor_recebido >= valor),
+  troco                 NUMERIC(10,2) GENERATED ALWAYS AS (valor_recebido - valor) STORED,
+  identificador_comanda VARCHAR(20) DEFAULT 'TODOS',
+  autorizacao           VARCHAR(100),
+  observacao            TEXT,
+  status                VARCHAR(15) NOT NULL DEFAULT 'confirmado' CHECK (status IN ('confirmado','cancelado')),
+  registrado_por        BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
+  cancelado_por         BIGINT REFERENCES usuarios(id) ON DELETE RESTRICT,
+  cancelado_em          TIMESTAMPTZ,
+  motivo_cancelamento   TEXT,
+  criado_em             TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT ck_pagamentos_troco_so_dinheiro CHECK (valor_recebido = valor OR forma_pagamento = 'dinheiro')
 );
 
 -- =====================================================================
--- 6. TABELAS DE AUDITORIA E CONFIGURAÇÃO
+-- 4. AUDITORIA E CONFIGURAÇÕES
 -- =====================================================================
 CREATE TABLE eventos_comanda (
   id             BIGSERIAL PRIMARY KEY,
   comanda_id     BIGINT NOT NULL REFERENCES comandas(id) ON DELETE CASCADE,
   usuario_id     BIGINT REFERENCES usuarios(id) ON DELETE SET NULL,
-  tipo_evento    VARCHAR(50) NOT NULL CHECK (tipo_evento IN ('abertura','fechamento','cancelamento_item','cancelamento_comanda','desconto_item','desconto_comanda','transferencia_item','transferencia_mesa','estorno_pagamento')),
+  tipo_evento    VARCHAR(50) NOT NULL,
   detalhes       JSONB NOT NULL DEFAULT '{}'::jsonb,
   criado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -290,7 +297,7 @@ CREATE TABLE configuracoes_estabelecimento (
 );
 
 -- =====================================================================
--- 7. FUNÇÕES E TRIGGERS DE NEGÓCIO
+-- 5. FUNÇÕES E TRIGGERS DE NEGÓCIO
 -- =====================================================================
 
 -- Contador de Comanda
@@ -309,34 +316,63 @@ CREATE TRIGGER trg_comandas_numero BEFORE INSERT ON comandas FOR EACH ROW EXECUT
 CREATE OR REPLACE FUNCTION fn_recalc_item(p_item_id BIGINT) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE v_total NUMERIC(10,2);
 BEGIN
-  SELECT (ci.quantidade * ci.preco_unitario) - ci.desconto + COALESCE((SELECT SUM(cic.preco_adicional) FROM comanda_item_complementos cic WHERE cic.comanda_item_id = ci.id), 0)
+  -- Confia no preço unitário calculado pela tela (que já inclui regras de complementos)
+  SELECT (ci.quantidade * ci.preco_unitario) - ci.desconto
   INTO v_total FROM comanda_itens ci WHERE ci.id = p_item_id;
+  
   UPDATE comanda_itens SET total = COALESCE(v_total, 0) WHERE id = p_item_id;
 END $$;
 
 CREATE OR REPLACE FUNCTION tg_recalc_item_self() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN PERFORM fn_recalc_item(NEW.id); RETURN NEW; END $$;
+BEGIN 
+  PERFORM fn_recalc_item(NEW.id); 
+  RETURN NEW; 
+END $$;
 CREATE TRIGGER trg_item_recalc_self AFTER INSERT OR UPDATE OF quantidade, preco_unitario, desconto ON comanda_itens FOR EACH ROW EXECUTE FUNCTION tg_recalc_item_self();
 
 CREATE OR REPLACE FUNCTION tg_recalc_item_via_compl() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN PERFORM fn_recalc_item(COALESCE(NEW.comanda_item_id, OLD.comanda_item_id)); RETURN NULL; END $$;
+BEGIN 
+  PERFORM fn_recalc_item(COALESCE(NEW.comanda_item_id, OLD.comanda_item_id)); 
+  RETURN NULL; 
+END $$;
 CREATE TRIGGER trg_item_recalc_compl AFTER INSERT OR UPDATE OR DELETE ON comanda_item_complementos FOR EACH ROW EXECUTE FUNCTION tg_recalc_item_via_compl();
 
 CREATE OR REPLACE FUNCTION fn_recalc_comanda(p_comanda_id BIGINT) RETURNS void LANGUAGE plpgsql AS $$
-DECLARE v_subtotal NUMERIC(10,2); v_desc NUMERIC(10,2); v_taxa NUMERIC(10,2);
+DECLARE 
+  v_subtotal NUMERIC(10,2); 
+  v_desc NUMERIC(10,2); 
+  v_taxa NUMERIC(10,2);
+  v_aplicar_taxa BOOLEAN;
+  v_couvert NUMERIC(10,2);
 BEGIN
   SELECT COALESCE(SUM(total), 0) INTO v_subtotal FROM comanda_itens WHERE comanda_id = p_comanda_id AND status <> 'cancelado' AND excluido_em IS NULL;
-  SELECT desconto, taxa_servico INTO v_desc, v_taxa FROM comandas WHERE id = p_comanda_id;
-  UPDATE comandas SET subtotal = v_subtotal, total = v_subtotal - v_desc + v_taxa WHERE id = p_comanda_id;
+  
+  SELECT desconto, aplicar_taxa, couvert_artistico INTO v_desc, v_aplicar_taxa, v_couvert FROM comandas WHERE id = p_comanda_id;
+  
+  IF v_aplicar_taxa = true THEN v_taxa := v_subtotal * 0.10; ELSE v_taxa := 0; END IF;
+  
+  UPDATE comandas 
+  SET subtotal = v_subtotal, 
+      taxa_servico = v_taxa,
+      total = v_subtotal - v_desc + v_taxa + v_couvert 
+  WHERE id = p_comanda_id;
 END $$;
 
 CREATE OR REPLACE FUNCTION tg_recalc_comanda_via_item() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN PERFORM fn_recalc_comanda(COALESCE(NEW.comanda_id, OLD.comanda_id)); RETURN NULL; END $$;
+BEGIN 
+  PERFORM fn_recalc_comanda(COALESCE(NEW.comanda_id, OLD.comanda_id)); 
+  RETURN NULL; 
+END $$;
 CREATE TRIGGER trg_comanda_recalc_via_item AFTER INSERT OR UPDATE OF total, status OR DELETE ON comanda_itens FOR EACH ROW EXECUTE FUNCTION tg_recalc_comanda_via_item();
 
 CREATE OR REPLACE FUNCTION tg_recalc_comanda_self() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN PERFORM fn_recalc_comanda(NEW.id); RETURN NEW; END $$;
-CREATE TRIGGER trg_comanda_recalc_self AFTER UPDATE OF desconto, taxa_servico ON comandas FOR EACH ROW EXECUTE FUNCTION tg_recalc_comanda_self();
+BEGIN 
+  -- Trava de segurança para não entrar em loop
+  IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
+  PERFORM fn_recalc_comanda(NEW.id); 
+  RETURN NEW; 
+END $$;
+CREATE TRIGGER trg_comanda_recalc_self AFTER UPDATE OF desconto, taxa_servico, aplicar_taxa, couvert_artistico ON comandas FOR EACH ROW EXECUTE FUNCTION tg_recalc_comanda_self();
 
 -- Status de Mesa
 CREATE OR REPLACE FUNCTION tg_mesa_por_comanda() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -482,7 +518,7 @@ BEGIN
 END $$;
 
 -- =====================================================================
--- 8. VIEWS DE RELATÓRIOS
+-- 6. VIEWS DE RELATÓRIOS
 -- =====================================================================
 CREATE OR REPLACE VIEW vw_fechamento_caixa_dia AS
 SELECT c.estabelecimento_id, CURRENT_DATE AS data_referencia, COUNT(DISTINCT c.id) AS total_comandas, SUM(c.total) AS faturamento_bruto, SUM(c.desconto) AS total_descontos, SUM(c.taxa_servico) AS total_gorjetas, SUM(p.valor) FILTER (WHERE p.forma_pagamento = 'dinheiro') AS pago_dinheiro, SUM(p.valor) FILTER (WHERE p.forma_pagamento = 'pix') AS pago_pix, SUM(p.valor) FILTER (WHERE p.forma_pagamento IN ('credito', 'debito')) AS pago_cartao
