@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Categoria;
@@ -6,6 +7,11 @@ use App\Models\Produto;
 
 class CardapioController
 {
+
+    public function __construct()
+    {
+        \Core\Auth::requireRole(['gerente']);
+    }
 
     public function index()
     {

@@ -1,10 +1,17 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Cozinha;
 
 class CozinhaController
 {
+
+    public function __construct()
+    {
+        \Core\Auth::requireRole(['gerente', 'garcom', 'cozinha']);
+    }
+
     public function index($setor = 'cozinha')
     {
         $cozinhaModel = new Cozinha();

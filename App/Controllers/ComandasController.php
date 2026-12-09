@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Comanda;
@@ -6,9 +7,17 @@ use App\Models\Comanda;
 class ComandasController
 {
 
+    public function __construct()
+    {
+        \Core\Auth::check(); // Apenas garante que está logado
+    }
+
     // A URL vai ser: /comandas/lancar/{mesa_id}
     public function lancar($mesa_id)
     {
+
+        \Core\Auth::requireRole(['gerente', 'garcom', 'caixa']);
+
         $comandaModel = new Comanda();
         $comanda = $comandaModel->buscarPorMesa($mesa_id);
 
@@ -54,27 +63,31 @@ class ComandasController
 
     public function pagar($comanda_id)
     {
+
+        \Core\Auth::requireRole(['gerente', 'garcom', 'caixa']);
+
         $db = \Core\Database::getInstance();
 
-        // Busca a comanda
-        $stmt = $db->prepare("SELECT c.*, m.numero AS mesa_numero FROM comandas c LEFT JOIN mesas m ON m.id = c.mesa_id WHERE c.id = :id");
+        $stmt = $db->prepare("
+            SELECT c.*, m.numero AS mesa_numero 
+            FROM comandas c 
+            LEFT JOIN mesas m ON m.id = c.mesa_id 
+            WHERE c.id = :id
+        ");
         $stmt->execute(['id' => $comanda_id]);
         $comanda = $stmt->fetch();
 
-        if (!$comanda)
-            die("Comanda não encontrada.");
-
+        if (!$comanda) die("Comanda não encontrada.");
         if ($comanda['status'] === 'fechada') {
             header('Location: ' . BASE_URL . '/');
             exit;
         }
 
-        // Verifica itens pendentes na cozinha
+        // Verifica itens pendentes
         $stmtPend = $db->prepare("SELECT COUNT(*) FROM comanda_itens WHERE comanda_id = :id AND status IN ('pendente', 'em_preparo')");
         $stmtPend->execute(['id' => $comanda_id]);
         $tem_itens_pendentes = $stmtPend->fetchColumn() > 0;
 
-        // Busca o total bruto de cada cartão
         // Busca o total bruto de cada cartão
         $stmtCartoes = $db->prepare("
             SELECT identificador_comanda, SUM(total) as total_cartao
@@ -85,37 +98,40 @@ class ComandasController
         $stmtCartoes->execute(['id' => $comanda_id]);
         $itens = $stmtCartoes->fetchAll();
 
-        // Busca o que já foi pago de cada cartão
-        $stmtPagCartao = $db->prepare("
+        // Busca todos os pagamentos feitos
+        $stmtPag = $db->prepare("
             SELECT identificador_comanda, SUM(valor) as pago_cartao
             FROM pagamentos
             WHERE comanda_id = :id AND status = 'confirmado'
             GROUP BY identificador_comanda
         ");
-        $stmtPagCartao->execute(['id' => $comanda_id]);
-        $pagamentos_cartao = $stmtPagCartao->fetchAll(\PDO::FETCH_KEY_PAIR);
+        $stmtPag->execute(['id' => $comanda_id]);
+        $pagamentos_db = $stmtPag->fetchAll(\PDO::FETCH_KEY_PAIR);
 
-        // Calcula o total de itens da comanda para achar a proporção
+        // Separa o que foi pago em "TODOS" do que foi pago em cartões específicos
+        $pago_global_todos = $pagamentos_db['TODOS'] ?? 0;
+
+        // Calcula o total de itens e encargos
         $total_itens_comanda = 0;
         foreach ($itens as $i) {
             $total_itens_comanda += $i['total_cartao'];
         }
-
-        // Pega a soma da taxa + cover para ratear
         $encargos_comanda = $comanda['taxa_servico'] + $comanda['couvert_artistico'];
 
         $cartoes_abertos = [];
         foreach ($itens as $item) {
             $id_cartao = $item['identificador_comanda'] ?? '1';
-            $pago_no_cartao = $pagamentos_cartao[$id_cartao] ?? 0;
+            $pago_direto_cartao = $pagamentos_db[$id_cartao] ?? 0;
 
-            // Lógica do Rateio:
-            // Ex: Se o cartão representa 30% do consumo, ele leva 30% dos encargos.
+            // Proporção deste cartão no total da mesa (ex: 0.5 se for metade)
             $proporcao = ($total_itens_comanda > 0) ? ($item['total_cartao'] / $total_itens_comanda) : 0;
+
+            // Rateia os encargos e o pagamento global para este cartão
             $encargos_cartao = $encargos_comanda * $proporcao;
+            $pago_global_rateado = $pago_global_todos * $proporcao;
 
             $total_cartao_com_encargos = $item['total_cartao'] + $encargos_cartao;
-            $saldo_cartao = $total_cartao_com_encargos - $pago_no_cartao;
+            $saldo_cartao = $total_cartao_com_encargos - $pago_direto_cartao - $pago_global_rateado;
 
             if ($saldo_cartao > 0.01) {
                 $cartoes_abertos[] = [
@@ -125,22 +141,20 @@ class ComandasController
             }
         }
 
-        // Busca todos os pagamentos realizados para o histórico
-        $stmtPag = $db->prepare("SELECT * FROM pagamentos WHERE comanda_id = :id AND status = 'confirmado' ORDER BY criado_em DESC");
-        $stmtPag->execute(['id' => $comanda_id]);
-        $pagamentos = $stmtPag->fetchAll();
-
-        $total_pago = 0;
-        foreach ($pagamentos as $p) {
-            $total_pago += $p['valor'];
-        }
+        // Calcula o total pago geral e o saldo restante
+        $total_pago = array_sum($pagamentos_db);
         $valor_restante = $comanda['total'] - $total_pago;
+
+        $pagamentos = $stmtPag->fetchAll(); // Apenas para a View (ou podes adaptar)
 
         require_once __DIR__ . '/../Views/comandas/pagar.php';
     }
 
     public function removerTaxa($comanda_id)
     {
+
+        \Core\Auth::requireRole(['gerente', 'caixa']);
+
         $db = \Core\Database::getInstance();
         // Desmarca a flag
         $db->prepare("UPDATE comandas SET aplicar_taxa = false WHERE id = :id")->execute(['id' => $comanda_id]);

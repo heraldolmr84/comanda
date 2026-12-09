@@ -14,22 +14,27 @@ require_once __DIR__ . '/../layouts/header.php';
         </div>
     <?php endif; ?>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
         <h2 class="fw-bold">Salão - Mesas</h2>
         <div>
-            <a href="<?= BASE_URL ?>/mesas/admin" class="btn btn-dark btn-sm me-2"><i class="bi bi-gear"></i> Gerenciar
-                Mesas</a>
-            <a href="<?= BASE_URL ?>/usuarios" class="btn btn-dark btn-sm me-3"><i class="bi bi-people"></i> Equipe</a>
-            <a href="<?= BASE_URL ?>/cardapio" class="btn btn-dark btn-sm me-3"><i class="bi bi-journal-text"></i>
-                Cardápio</a>
-            <a href="<?= BASE_URL ?>/caixa" class="btn btn-<?= $caixa_aberto ? 'danger' : 'success' ?> btn-sm me-3">
-                <i class="bi bi-safe"></i>
-                <?= $caixa_aberto ? 'Fechar Caixa' : 'Abrir Caixa' ?>
-            </a>
-            <a href="<?= BASE_URL ?>/balanca" class="btn btn-primary btn-sm me-3" target="_blank"><i
-                    class="bi bi-speedometer2"></i> Balança</a>
-            <a href="<?= BASE_URL ?>/cozinha" class="btn btn-danger btn-sm me-3" target="_blank"><i
-                    class="bi bi-fire"></i> Cozinha</a>
+            <!-- Botões restritos a Gerente/Admin -->
+            <?php if (in_array($_SESSION['usuario_perfil'], ['admin', 'gerente'])): ?>
+                <a href="<?= BASE_URL ?>/mesas/admin" class="btn btn-dark btn-sm me-2"><i class="bi bi-grid-3x3-gap"></i> Mesas</a>
+                <a href="<?= BASE_URL ?>/usuarios" class="btn btn-dark btn-sm me-2"><i class="bi bi-people"></i> Equipe</a>
+                <a href="<?= BASE_URL ?>/cardapio" class="btn btn-dark btn-sm me-2"><i class="bi bi-journal-text"></i> Cardápio</a>
+            <?php endif; ?>
+
+            <!-- Botão do Caixa (Gerente e Caixa) -->
+            <?php if (in_array($_SESSION['usuario_perfil'], ['admin', 'gerente', 'caixa'])): ?>
+                <a href="<?= BASE_URL ?>/caixa" class="btn btn-<?= $caixa_aberto ? 'danger' : 'success' ?> btn-sm fw-bold me-2">
+                    <i class="bi bi-safe"></i> <?= $caixa_aberto ? 'Fechar Caixa' : 'Abrir Caixa' ?>
+                </a>
+            <?php endif; ?>
+
+            <!-- Botões liberados para todos (Garçom, Cozinha, etc) -->
+            <a href="<?= BASE_URL ?>/balanca" class="btn btn-primary btn-sm me-2" target="_blank"><i class="bi bi-speedometer2"></i> Balança</a>
+            <a href="<?= BASE_URL ?>/cozinha" class="btn btn-danger btn-sm me-3" target="_blank"><i class="bi bi-fire"></i> Cozinha</a>
+
             <span class="badge bg-success">Livre</span>
             <span class="badge bg-danger">Ocupada</span>
         </div>

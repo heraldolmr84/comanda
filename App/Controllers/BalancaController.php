@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Mesa;
@@ -6,6 +7,12 @@ use App\Models\Produto;
 
 class BalancaController
 {
+
+    public function __construct()
+    {
+        \Core\Auth::requireRole(['gerente', 'garcom', 'cozinha']);
+    }
+
     public function index()
     {
         $mesaModel = new Mesa();

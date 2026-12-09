@@ -1,10 +1,16 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Usuario;
 
 class UsuariosController
 {
+
+    public function __construct()
+    {
+        \Core\Auth::requireRole(['gerente']);
+    }
 
     public function index()
     {

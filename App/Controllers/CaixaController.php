@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Caixa;
@@ -7,6 +8,11 @@ use Core\Database;
 class CaixaController
 {
 
+    public function __construct()
+    {
+        \Core\Auth::requireRole(['gerente', 'caixa']);
+    }
+    
     public function index()
     {
         $caixaModel = new Caixa();
@@ -16,7 +22,7 @@ class CaixaController
         $mesas_abertas = 0;
         if ($sessao) {
             $db = Database::getInstance();
-            $stmt = $db->prepare("SELECT COUNT(*) FROM comandas WHERE status IN ('aberta', 'aguardando_pagamento')");
+            $stmt = $db->prepare("SELECT COUNT(*) FROM comandas WHERE status IN ('aberta', 'aguardando_pagamento') AND mesa_id IS NOT NULL");
             $stmt->execute();
             $mesas_abertas = $stmt->fetchColumn();
         }

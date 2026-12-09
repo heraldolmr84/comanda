@@ -1,10 +1,16 @@
 <?php
+
 namespace App\Controllers;
 
 use App\Models\Mesa;
 
 class MesasController
 {
+
+    public function __construct()
+    {
+        \Core\Auth::requireRole(['gerente', 'caixa', 'garcom', 'cozinha']);
+    }
 
     // Tela principal (Salão)
     public function index()
