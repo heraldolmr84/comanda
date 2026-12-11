@@ -1,11 +1,73 @@
 <?php require_once __DIR__ . '/../layouts/header.php'; ?>
 
+<style>
+    @media print {
+        body * {
+            visibility: hidden;
+        }
+
+        .accordion-body,
+        .accordion-body * {
+            visibility: visible;
+        }
+
+        .accordion-body {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+        }
+
+        .no-print {
+            display: none !important;
+        }
+    }
+</style>
+
 <div class="row justify-content-center">
     <div class="col-md-8 col-lg-6">
         <div class="card shadow border-0 mt-4">
             <div class="card-header bg-dark text-white text-center py-3">
                 <h4 class="mb-0">Pagamento - Mesa <?= $comanda['mesa_numero'] ?></h4>
                 <small>Comanda #<?= $comanda['numero'] ?></small>
+            </div>
+
+            <!-- RESUMO DE CONSUMO -->
+            <div class="card-body bg-light border-bottom py-2">
+                <div class="accordion" id="accordionResumo">
+                    <div class="accordion-item border-0">
+                        <h2 class="accordion-header" id="headingResumo">
+                            <button class="accordion-button collapsed fw-bold text-primary bg-light shadow-none px-0" type="button" data-bs-toggle="collapse" data-bs-target="#collapseResumo">
+                                <i class="bi bi-receipt me-2"></i> Ver Detalhamento dos Itens (Consumo)
+                            </button>
+                        </h2>
+                        <div id="collapseResumo" class="accordion-collapse collapse" data-bs-parent="#accordionResumo">
+                            <div class="accordion-body px-0 pt-2 pb-0">
+                                <table class="table table-sm table-striped mb-0" style="font-size: 0.85rem;">
+                                    <thead>
+                                        <tr>
+                                            <th>Qtd</th>
+                                            <th>Item</th>
+                                            <th class="text-end">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($itens_consumo as $item): ?>
+                                            <tr>
+                                                <td><?= (float)$item['quantidade'] ?>x</td>
+                                                <td><?= $item['nome_snapshot'] ?> <span class="badge bg-secondary" style="font-size:0.6rem;">Cartão <?= $item['identificador_comanda'] ?></span></td>
+                                                <td class="text-end">R$ <?= number_format($item['total'], 2, ',', '.') ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                                <div class="text-end mt-2 no-print">
+                                    <button onclick="window.print()" class="btn btn-sm btn-outline-dark"><i class="bi bi-printer"></i> Imprimir Cupom</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- DESTAQUE DO TOTAL DA CONTA -->
@@ -116,6 +178,19 @@
                     <input type="hidden" id="comanda-id" value="<?= $comanda['id'] ?>">
 
                     <div class="mb-3">
+                        <!-- Adicione isso logo acima da "Forma de Pagamento" -->
+                        <?php if (in_array($_SESSION['usuario_perfil'], ['admin', 'gerente', 'caixa'])): ?>
+                            <div class="row mb-3">
+                                <div class="col-12">
+                                    <label class="form-label fw-bold text-danger"><i class="bi bi-tag-fill"></i> Desconto na Conta (R$)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">R$</span>
+                                        <input type="number" step="0.01" class="form-control" id="desconto-conta" value="<?= $comanda['desconto'] ?>" onchange="aplicarDesconto(<?= $comanda['id'] ?>)">
+                                    </div>
+                                    <small class="text-muted">Isso abaterá o valor total da conta.</small>
+                                </div>
+                            </div>
+                        <?php endif; ?>
                         <label class="form-label fw-bold">Forma de Pagamento</label>
                         <select class="form-select form-select-lg" id="forma-pagamento" required onchange="calcular()">
                             <option value="dinheiro">Dinheiro</option>
@@ -220,7 +295,8 @@
         const comandaId = document.getElementById('comanda-id').value;
 
         if (valorAbatidoCalculado <= 0) {
-            alert('O valor deve ser maior que zero.'); return;
+            alert('O valor deve ser maior que zero.');
+            return;
         }
 
         const btn = document.querySelector('button[onclick="finalizarPagamento()"]');
@@ -236,10 +312,12 @@
         };
 
         fetch(`${BASE_URL}/api/registrarPagamento`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(dados)
-        })
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(dados)
+            })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
@@ -260,6 +338,29 @@
                 alert('Erro de comunicação.');
                 btn.innerText = 'Confirmar Pagamento';
                 btn.disabled = false;
+            });
+    }
+
+    function aplicarDesconto(comandaId) {
+        let desconto = parseFloat(document.getElementById('desconto-conta').value) || 0;
+
+        fetch(`${BASE_URL}/api/aplicarDesconto`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    comanda_id: comandaId,
+                    desconto: desconto
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.reload(); // Recarrega a tela para ver o novo total calculado pelo banco
+                } else {
+                    alert('Erro ao aplicar desconto: ' + data.erro);
+                }
             });
     }
 </script>

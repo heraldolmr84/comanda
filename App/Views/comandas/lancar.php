@@ -29,6 +29,14 @@
     </div>
 </div>
 
+<?php if (isset($_GET['erro']) && $_GET['erro'] === 'pendentes'): ?>
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm">
+        <i class="bi bi-x-octagon-fill"></i> <strong>Conta Bloqueada:</strong> Existem itens na cozinha/bar aguardando preparo.
+        Cancele os itens no botão <strong>"X"</strong> do carrinho ou aguarde a cozinha marcar como pronto antes de fechar a conta.
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+<?php endif; ?>
+
 <div class="row">
     <!-- Coluna Esquerda: Cardápio -->
     <div class="col-md-7 mb-4">
@@ -64,6 +72,8 @@
                                 data-variacoes='<?= htmlspecialchars(json_encode($prod['variacoes']), ENT_QUOTES, 'UTF-8') ?>'
                                 data-complementos='<?= htmlspecialchars(json_encode($prod['grupos_complementos']), ENT_QUOTES, 'UTF-8') ?>'>
 
+
+
                                 <div class="card-body p-2 d-flex">
                                     <!-- Foto do Produto -->
                                     <div class="me-3">
@@ -94,6 +104,15 @@
                                                             style="font-size: 0.8rem;"></i>
                                                     <?php endif; ?>
                                                     <?= $prod['nome'] ?>
+                                                    <?php if (isset($prod['promo_ativa_agora']) && $prod['promo_ativa_agora']): ?>
+                                                        <?php if (!empty($prod['is_happy_hour'])): ?>
+                                                            <span class="badge bg-danger ms-1" style="font-size:0.6rem;">HAPPY HOUR</span>
+                                                        <?php else: ?>
+                                                            <span class="badge bg-warning text-dark ms-1" style="font-size:0.6rem;">PROMOÇÃO</span>
+                                                        <?php endif; ?>
+                                                    <?php elseif (isset($prod['em_promocao']) && ($prod['em_promocao'] === 't' || $prod['em_promocao'] === true)): ?>
+                                                        <span class="badge bg-secondary ms-1" style="font-size:0.6rem;">PROMO (FORA DE HORÁRIO)</span>
+                                                    <?php endif; ?>
                                                 </h6>
                                                 <button class="btn btn-sm text-danger p-0 ms-2" title="Marcar como esgotado"
                                                     onclick="event.stopPropagation(); esgotarProduto(<?= $prod['id'] ?>, '<?= addslashes($prod['nome']) ?>')">

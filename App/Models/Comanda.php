@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Core\Database;
@@ -55,22 +56,21 @@ class Comanda
         ");
 
         foreach ($produtos as &$prod) {
-            // Variações
+            // 1. Busca e trata as variações
             $stmtVar->execute(['id' => $prod['id']]);
             $variacoes = $stmtVar->fetchAll();
             foreach ($variacoes as &$v) {
                 $v['controla_estoque'] = ($v['controla_estoque'] === 't' || $v['controla_estoque'] === true);
-                $v['estoque_atual'] = $v['controla_estoque'] ? (float) ($v['estoque_atual'] ?? 0) : null;
+                $v['estoque_atual'] = $v['controla_estoque'] ? (float)($v['estoque_atual'] ?? 0) : null;
             }
             $prod['variacoes'] = $variacoes;
 
-            // Complementos (Agrupados)
+            // 2. Busca e agrupa os complementos
             $stmtComp->execute(['id' => $prod['id']]);
             $rows = $stmtComp->fetchAll();
             $grupos = [];
             foreach ($rows as $row) {
-                if (!$row['grupo_id'])
-                    continue;
+                if (!$row['grupo_id']) continue;
                 if (!isset($grupos[$row['grupo_id']])) {
                     $grupos[$row['grupo_id']] = [
                         'id' => $row['grupo_id'],
@@ -78,7 +78,7 @@ class Comanda
                         'min' => $row['min_escolhas'],
                         'max' => $row['max_escolhas'],
                         'obrigatorio' => $row['obrigatorio'] === 't',
-                        'regra' => $row['regra_calculo'], // <-- ADICIONE ESTA LINHA
+                        'regra' => $row['regra_calculo'],
                         'itens' => []
                     ];
                 }
@@ -86,11 +86,50 @@ class Comanda
                     $grupos[$row['grupo_id']]['itens'][] = [
                         'id' => $row['complemento_id'],
                         'nome' => $row['complemento_nome'],
-                        'preco' => (float) $row['preco_adicional']
+                        'preco' => (float)$row['preco_adicional']
                     ];
                 }
             }
             $prod['grupos_complementos'] = array_values($grupos);
+
+            // 3. AQUI ESTÁ A MÁGICA DA PROMOÇÃO E DO HAPPY HOUR
+            $is_promo = ($prod['em_promocao'] === 't' || $prod['em_promocao'] === true || $prod['em_promocao'] === '1' || $prod['em_promocao'] === 1);
+
+            if ($is_promo && !empty($prod['valor_promocao'])) {
+                $aplicar_promo = true;
+
+                // Se a promoção tiver horário definido, valida se estamos dentro do horário
+                if (!empty($prod['promo_hora_inicio']) && !empty($prod['promo_hora_fim'])) {
+                    $agora = date('H:i:s');
+                    $inicio = date('H:i:s', strtotime($prod['promo_hora_inicio']));
+                    $fim = date('H:i:s', strtotime($prod['promo_hora_fim']));
+
+                    // Se o horário de início é menor que o de fim (ex: 17:00 às 20:00)
+                    if ($inicio <= $fim) {
+                        $aplicar_promo = ($agora >= $inicio && $agora <= $fim);
+                    }
+                    // Se o horário virar a madrugada (ex: 23:00 às 02:00)
+                    else {
+                        $aplicar_promo = ($agora >= $inicio || $agora <= $fim);
+                    }
+                }
+
+                if ($aplicar_promo) {
+                    $preco_original = (float)$prod['preco'];
+                    $valor_promo = (float)$prod['valor_promocao'];
+
+                    if ($prod['tipo_promocao'] === 'porcentagem') {
+                        $desconto = $preco_original * ($valor_promo / 100);
+                        $prod['preco'] = round($preco_original - $desconto, 2);
+                    } else {
+                        $prod['preco'] = $valor_promo;
+                    }
+
+                    // Marca para a tela do garçom que a promo está ativa AGORA
+                    $prod['promo_ativa_agora'] = true;
+                    $prod['is_happy_hour'] = (!empty($prod['promo_hora_inicio']) && !empty($prod['promo_hora_fim']));
+                }
+            }
         }
 
         return $produtos;

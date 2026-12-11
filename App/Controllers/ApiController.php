@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Controllers;
 
 use Core\Database;
@@ -55,7 +56,6 @@ class ApiController
                 'comanda_id' => $comanda['id'],
                 'numero' => $comanda['numero']
             ]);
-
         } catch (PDOException $e) {
             http_response_code(400);
             echo json_encode(['success' => false, 'erro' => 'Erro no banco de dados: ' . $e->getMessage()]);
@@ -132,7 +132,6 @@ class ApiController
 
             $db->commit();
             echo json_encode(['success' => true, 'mensagem' => 'Pedido enviado!']);
-
         } catch (\Exception $e) {
             $db->rollBack();
             http_response_code(500);
@@ -161,6 +160,17 @@ class ApiController
         try {
             $db = Database::getInstance();
 
+            // TRAVA DE SEGURANÇA NA API
+            $stmtPend = $db->prepare("SELECT COUNT(*) FROM comanda_itens WHERE comanda_id = :id AND status IN ('pendente', 'em_preparo')");
+            
+            $stmtPend->execute(['id' => $dados['comanda_id']]);
+            
+            if ($stmtPend->fetchColumn() > 0) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'erro' => 'Existem itens em produção. Cancele-os antes de fechar a conta.']);
+                return;
+            }
+
             // Insere o pagamento com o identificador do cartão
             $stmt = $db->prepare("
                 INSERT INTO pagamentos 
@@ -183,7 +193,6 @@ class ApiController
             $statusComanda = $stmtStatus->fetch()['status'];
 
             echo json_encode(['success' => true, 'fechada' => ($statusComanda === 'fechada')]);
-
         } catch (\Exception $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
@@ -219,7 +228,6 @@ class ApiController
             } else {
                 echo json_encode(['success' => false, 'erro' => 'Comanda não encontrada ou já está fechada.']);
             }
-
         } catch (\Exception $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
@@ -269,7 +277,6 @@ class ApiController
             $stmt->execute(['id' => $mesa_id]);
 
             echo json_encode(['success' => true]);
-
         } catch (\Exception $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
@@ -312,7 +319,6 @@ class ApiController
             ]);
 
             echo json_encode(['success' => true]);
-
         } catch (\Exception $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
@@ -411,7 +417,6 @@ class ApiController
             ]);
 
             echo json_encode(['success' => true]);
-
         } catch (\Exception $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
@@ -447,9 +452,34 @@ class ApiController
             $stmtFecha->execute(['id' => $comanda_virtual_id]);
 
             echo json_encode(['success' => true, 'msg' => 'Itens da balança foram transferidos para a mesa!']);
-
         } catch (\Exception $e) {
             http_response_code(500);
+            echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
+        }
+    }
+
+    public function aplicarDesconto()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $dados = json_decode(file_get_contents('php://input'), true);
+
+        if (!isset($dados['comanda_id']) || !isset($dados['desconto'])) {
+            echo json_encode(['success' => false, 'erro' => 'Dados inválidos.']);
+            return;
+        }
+
+        try {
+            $db = Database::getInstance();
+
+            // Atualiza o desconto
+            $stmt = $db->prepare("UPDATE comandas SET desconto = :desc WHERE id = :id");
+            $stmt->execute(['desc' => $dados['desconto'], 'id' => $dados['comanda_id']]);
+
+            // Força o recálculo do total
+            $db->prepare("SELECT fn_recalc_comanda(:id)")->execute(['id' => $dados['comanda_id']]);
+
+            echo json_encode(['success' => true]);
+        } catch (\Exception $e) {
             echo json_encode(['success' => false, 'erro' => $e->getMessage()]);
         }
     }

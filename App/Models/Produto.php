@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Core\Database;
@@ -38,35 +39,43 @@ class Produto
         $controla = isset($dados['controla_estoque']) ? 'true' : 'false';
         $por_peso = isset($dados['vende_por_peso']) ? 'true' : 'false';
         $destaque = isset($dados['destaque']) ? 'true' : 'false';
+        $em_promocao = isset($dados['em_promocao']) ? 'true' : 'false';
 
-        // Se controla estoque for 'true' e tiver valor, usa o valor. Senão, envia NULL.
         $estoque = ($controla === 'true' && isset($dados['estoque_atual']) && $dados['estoque_atual'] !== '')
-            ? (float) $dados['estoque_atual']
+            ? (float)$dados['estoque_atual']
             : null;
 
         $stmt = $this->db->prepare("
             INSERT INTO produtos (
                 estabelecimento_id, categoria_id, nome, preco, 
                 controla_estoque, estoque_atual, vende_por_peso, 
-                tempo_preparo_min, destaque, imagem_url, setor_producao
+                tempo_preparo_min, destaque, imagem_url, setor_producao,
+                em_promocao, tipo_promocao, valor_promocao, promo_hora_inicio, promo_hora_fim
             ) VALUES (
                 1, :cat, :nome, :preco, 
                 :controla, :estoque, :por_peso, 
-                :tempo, :destaque, :imagem, :setor
+                :tempo, :destaque, :imagem, :setor,
+                :em_promocao, :tipo_promocao, :valor_promocao, :hora_inicio, :hora_fim
             )
         ");
 
         return $stmt->execute([
-            'cat' => $dados['categoria_id'],
-            'nome' => $dados['nome'],
-            'preco' => $dados['preco'],
-            'controla' => $controla, // Envia 'true' ou 'false'
-            'estoque' => $estoque,
-            'por_peso' => $por_peso, // Envia 'true' ou 'false'
-            'tempo' => !empty($dados['tempo_preparo_min']) ? (int) $dados['tempo_preparo_min'] : null,
-            'destaque' => $destaque, // Envia 'true' ou 'false'
-            'imagem' => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null,
-            'setor' => $dados['setor_producao']
+            'cat'             => $dados['categoria_id'],
+            'nome'            => $dados['nome'],
+            'preco'           => $dados['preco'],
+            'controla'        => $controla,
+            'estoque'         => $estoque,
+            'por_peso'        => $por_peso,
+            'tempo'           => !empty($dados['tempo_preparo_min']) ? (int)$dados['tempo_preparo_min'] : null,
+            'destaque'        => $destaque,
+            'imagem'          => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null,
+            'setor'           => $dados['setor_producao'] ?? 'cozinha',
+            'em_promocao'     => $em_promocao,
+            'tipo_promocao'   => !empty($dados['tipo_promocao']) ? $dados['tipo_promocao'] : null,
+            'valor_promocao'  => !empty($dados['valor_promocao']) ? (float)str_replace(',', '.', $dados['valor_promocao']) : 0,
+            'hora_inicio'     => !empty($dados['promo_hora_inicio']) ? $dados['promo_hora_inicio'] : null,
+            'hora_fim'        => !empty($dados['promo_hora_fim']) ? $dados['promo_hora_fim'] : null
+            
         ]);
     }
 
@@ -75,9 +84,10 @@ class Produto
         $controla = isset($dados['controla_estoque']) ? 'true' : 'false';
         $por_peso = isset($dados['vende_por_peso']) ? 'true' : 'false';
         $destaque = isset($dados['destaque']) ? 'true' : 'false';
+        $em_promocao = isset($dados['em_promocao']) ? 'true' : 'false';
 
         $estoque = ($controla === 'true' && isset($dados['estoque_atual']) && $dados['estoque_atual'] !== '')
-            ? (float) $dados['estoque_atual']
+            ? (float)$dados['estoque_atual']
             : null;
 
         $stmt = $this->db->prepare("
@@ -91,22 +101,32 @@ class Produto
                 tempo_preparo_min = :tempo,
                 destaque = :destaque,
                 setor_producao = :setor,
-                imagem_url = :imagem
+                imagem_url = :imagem,
+                em_promocao = :em_promocao,
+                tipo_promocao = :tipo_promocao,
+                valor_promocao = :valor_promocao,
+                promo_hora_inicio = :hora_inicio,
+                promo_hora_fim = :hora_fim
             WHERE id = :id
         ");
 
         return $stmt->execute([
-            'cat' => $dados['categoria_id'],
-            'nome' => $dados['nome'],
-            'preco' => $dados['preco'],
-            'controla' => $controla,
-            'estoque' => $estoque,
-            'por_peso' => $por_peso,
-            'tempo' => !empty($dados['tempo_preparo_min']) ? (int) $dados['tempo_preparo_min'] : null,
-            'destaque' => $destaque,
-            'setor' => $dados['setor_producao'],
-            'imagem' => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null,
-            'id' => $dados['id']
+            'cat'             => $dados['categoria_id'],
+            'nome'            => $dados['nome'],
+            'preco'           => $dados['preco'],
+            'controla'        => $controla,
+            'estoque'         => $estoque,
+            'por_peso'        => $por_peso,
+            'tempo'           => !empty($dados['tempo_preparo_min']) ? (int)$dados['tempo_preparo_min'] : null,
+            'destaque'        => $destaque,
+            'setor'           => $dados['setor_producao'] ?? 'cozinha',
+            'imagem'          => !empty($dados['imagem_url']) ? trim($dados['imagem_url']) : null,
+            'em_promocao'     => $em_promocao,
+            'tipo_promocao'   => !empty($dados['tipo_promocao']) ? $dados['tipo_promocao'] : null,
+            'valor_promocao'  => !empty($dados['valor_promocao']) ? (float)str_replace(',', '.', $dados['valor_promocao']) : 0,
+            'hora_inicio'     => !empty($dados['promo_hora_inicio']) ? $dados['promo_hora_inicio'] : null,
+            'hora_fim'        => !empty($dados['promo_hora_fim']) ? $dados['promo_hora_fim'] : null,
+            'id'              => $dados['id']
         ]);
     }
 

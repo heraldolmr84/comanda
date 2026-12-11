@@ -83,6 +83,18 @@ class ComandasController
             exit;
         }
 
+        // TRAVA: Verifica se há itens na cozinha
+        $stmtPend = $db->prepare("SELECT COUNT(*) FROM comanda_itens WHERE comanda_id = :id AND status IN ('pendente', 'em_preparo')");
+        $stmtPend->execute(['id' => $comanda_id]);
+        $tem_itens_pendentes = $stmtPend->fetchColumn() > 0;
+
+        if ($tem_itens_pendentes) {
+            // Se houver mesa, volta para a tela de lançamentos dela. Se for balcão, volta para o salão.
+            $redirect = $comanda['mesa_id'] ? '/comandas/lancar/' . $comanda['mesa_id'] : '/';
+            header('Location: ' . BASE_URL . $redirect . '?erro=pendentes');
+            exit;
+        }
+
         // Verifica itens pendentes
         $stmtPend = $db->prepare("SELECT COUNT(*) FROM comanda_itens WHERE comanda_id = :id AND status IN ('pendente', 'em_preparo')");
         $stmtPend->execute(['id' => $comanda_id]);
@@ -116,7 +128,9 @@ class ComandasController
         foreach ($itens as $i) {
             $total_itens_comanda += $i['total_cartao'];
         }
+
         $encargos_comanda = $comanda['taxa_servico'] + $comanda['couvert_artistico'];
+        $desconto_comanda = $comanda['desconto'];
 
         $cartoes_abertos = [];
         foreach ($itens as $item) {
@@ -128,9 +142,13 @@ class ComandasController
 
             // Rateia os encargos e o pagamento global para este cartão
             $encargos_cartao = $encargos_comanda * $proporcao;
+            $desconto_cartao = $desconto_comanda * $proporcao;
+
+            // Total = Consumo + Encargos - Descontos
+            $total_cartao_com_encargos = $item['total_cartao'] + $encargos_cartao - $desconto_cartao;
+
             $pago_global_rateado = $pago_global_todos * $proporcao;
 
-            $total_cartao_com_encargos = $item['total_cartao'] + $encargos_cartao;
             $saldo_cartao = $total_cartao_com_encargos - $pago_direto_cartao - $pago_global_rateado;
 
             if ($saldo_cartao > 0.01) {
@@ -146,6 +164,16 @@ class ComandasController
         $valor_restante = $comanda['total'] - $total_pago;
 
         $pagamentos = $stmtPag->fetchAll(); // Apenas para a View (ou podes adaptar)
+
+        // BUSCA OS ITENS PARA O RESUMO DE CONSUMO
+        $stmtItens = $db->prepare("
+            SELECT nome_snapshot, quantidade, preco_unitario, total, identificador_comanda 
+            FROM comanda_itens 
+            WHERE comanda_id = :id AND status != 'cancelado' 
+            ORDER BY id ASC
+        ");
+        $stmtItens->execute(['id' => $comanda_id]);
+        $itens_consumo = $stmtItens->fetchAll();
 
         require_once __DIR__ . '/../Views/comandas/pagar.php';
     }

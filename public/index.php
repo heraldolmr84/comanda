@@ -1,4 +1,6 @@
 <?php
+date_default_timezone_set('America/Campo_Grande'); // <-- ADICIONE ESTA LINHA
+// ... (resto do código do index.php)
 session_start();
 // Define a URL base do projeto
 define('BASE_URL', '/comanda');

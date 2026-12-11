@@ -531,3 +531,12 @@ SELECT p.estabelecimento_id, ci.nome_snapshot AS produto, SUM(ci.quantidade) AS 
 FROM comanda_itens ci JOIN comandas c ON c.id = ci.comanda_id JOIN produtos p ON p.id = ci.produto_id
 WHERE c.status = 'fechada' AND c.fechada_em::date = CURRENT_DATE AND ci.status != 'cancelado'
 GROUP BY p.estabelecimento_id, ci.nome_snapshot ORDER BY quantidade_total DESC LIMIT 10;
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- 1. Estabelecimento
+INSERT INTO estabelecimentos (id, nome) VALUES (1, 'Meu Restaurante');
+
+-- 2. Usuário Admin (Senha: admin)
+INSERT INTO usuarios (id, estabelecimento_id, nome, email, senha_hash, perfil) 
+VALUES (1, 1, 'Administrador', 'admin@teste.com', crypt('admin', gen_salt('bf')), 'admin');
