@@ -1,6 +1,6 @@
 -- =====================================================================
 -- SISTEMA: COMANDA DIGITAL (BAR / RESTAURANTE)
--- VERSÃO: FINAL (MVP Completo)
+-- VERSÃO: FINAL (Com Promoções, Happy Hour e Caixa)
 -- BANCO: PostgreSQL 13+
 -- =====================================================================
 
@@ -100,6 +100,11 @@ CREATE TABLE produtos (
   setor_producao     VARCHAR(20) DEFAULT 'cozinha' CHECK (setor_producao IN ('cozinha','bar','direto')),
   ordem              INTEGER NOT NULL DEFAULT 0,
   imagem_url         VARCHAR(500),
+  em_promocao        BOOLEAN NOT NULL DEFAULT false,
+  tipo_promocao      VARCHAR(20) CHECK (tipo_promocao IN ('porcentagem', 'valor_fixo')),
+  valor_promocao     NUMERIC(10,2) DEFAULT 0,
+  promo_hora_inicio  TIME DEFAULT NULL,
+  promo_hora_fim     TIME DEFAULT NULL,
   criado_em          TIMESTAMPTZ NOT NULL DEFAULT now(),
   atualizado_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
   excluido_em        TIMESTAMPTZ
@@ -316,7 +321,8 @@ CREATE TRIGGER trg_comandas_numero BEFORE INSERT ON comandas FOR EACH ROW EXECUT
 CREATE OR REPLACE FUNCTION fn_recalc_item(p_item_id BIGINT) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE v_total NUMERIC(10,2);
 BEGIN
-  -- Confia no preço unitário calculado pela tela (que já inclui regras de complementos)
+  IF pg_trigger_depth() > 1 THEN RETURN; END IF;
+
   SELECT (ci.quantidade * ci.preco_unitario) - ci.desconto
   INTO v_total FROM comanda_itens ci WHERE ci.id = p_item_id;
   
@@ -367,7 +373,6 @@ CREATE TRIGGER trg_comanda_recalc_via_item AFTER INSERT OR UPDATE OF total, stat
 
 CREATE OR REPLACE FUNCTION tg_recalc_comanda_self() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN 
-  -- Trava de segurança para não entrar em loop
   IF pg_trigger_depth() > 1 THEN RETURN NEW; END IF;
   PERFORM fn_recalc_comanda(NEW.id); 
   RETURN NEW; 
@@ -431,20 +436,6 @@ BEGIN
   RETURN NEW;
 END $$;
 CREATE TRIGGER trg_pagamentos_fechar_auto AFTER INSERT OR UPDATE OF status ON pagamentos FOR EACH ROW EXECUTE FUNCTION tg_fechar_comanda_auto();
-
--- Finalização de itens ao fechar a conta
-CREATE OR REPLACE FUNCTION tg_finalizar_itens_ao_fechar_comanda() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  IF NEW.status IN ('fechada', 'cancelada') AND OLD.status NOT IN ('fechada', 'cancelada') THEN
-    UPDATE comanda_itens 
-    SET status = CASE WHEN NEW.status = 'cancelada' THEN 'cancelado' ELSE 'entregue' END,
-        entregue_em = CASE WHEN NEW.status = 'fechada' THEN now() ELSE NULL END,
-        cancelado_em = CASE WHEN NEW.status = 'cancelada' THEN now() ELSE NULL END
-    WHERE comanda_id = NEW.id AND status IN ('pendente', 'em_preparo', 'pronto');
-  END IF;
-  RETURN NEW;
-END $$;
-CREATE TRIGGER trg_finalizar_itens_ao_fechar_comanda AFTER UPDATE OF status ON comandas FOR EACH ROW EXECUTE FUNCTION tg_finalizar_itens_ao_fechar_comanda();
 
 -- ESTOQUE DINÂMICO (Lida com Variações e Produtos Pai)
 CREATE OR REPLACE FUNCTION tg_validar_estoque_item() RETURNS trigger LANGUAGE plpgsql AS $$
