@@ -2,24 +2,66 @@
 
 <style>
     /* Estilos para a tela */
-    .relatorio-container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 0 15px rgba(0,0,0,0.1); }
-    
+    .relatorio-container {
+        max-width: 800px;
+        margin: 0 auto;
+        background: white;
+        padding: 30px;
+        border-radius: 8px;
+        box-shadow: 0 0 15px rgba(0, 0, 0, 0.1);
+    }
+
     /* Estilos para a impressão */
     @media print {
-        body { background: white !important; margin: 0; padding: 0; }
-        .navbar, .btn-imprimir, .btn-voltar, .no-print { display: none !important; }
-        .relatorio-container { box-shadow: none; max-width: 100%; padding: 0; margin: 0; }
-        .table { font-size: 12px; }
+        body {
+            background: white !important;
+            margin: 0;
+            padding: 0;
+        }
+
+        .navbar,
+        .btn-imprimir,
+        .btn-voltar,
+        .no-print {
+            display: none !important;
+        }
+
+        .relatorio-container {
+            box-shadow: none;
+            max-width: 100%;
+            padding: 0;
+            margin: 0;
+        }
+
+        .table {
+            font-size: 12px;
+        }
     }
 </style>
 
 <div class="container mt-4">
     <div class="relatorio-container">
-        
+
+        <!-- Botões de Ação -->
         <!-- Botões de Ação -->
         <div class="d-flex justify-content-between mb-4 no-print">
-            <a href="<?= BASE_URL ?>/" class="btn btn-outline-secondary btn-voltar"><i class="bi bi-arrow-left"></i> Voltar ao Salão</a>
-            <button onclick="window.print()" class="btn btn-primary btn-imprimir fw-bold"><i class="bi bi-printer"></i> Imprimir Relatório</button>
+            <div>
+                <a href="<?= BASE_URL ?>/caixa" class="btn btn-outline-dark"><i class="bi bi-safe"></i> Controle de
+                    Caixa</a>
+                <a href="<?= BASE_URL ?>/" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar ao
+                    Salão</a>
+            </div>
+            <div>
+                <?php if ($sessao['status'] === 'fechado' && !$outro_caixa_aberto && in_array($_SESSION['usuario_perfil'], ['admin', 'gerente'])): ?>
+                    <form action="<?= BASE_URL ?>/caixa/reabrir/<?= $sessao['id'] ?>" method="POST" class="d-inline"
+                        onsubmit="return confirm('Reabrir o caixa #<?= $sessao['id'] ?> para ajustes?');">
+                        <button type="submit" class="btn btn-warning fw-bold"><i class="bi bi-arrow-counterclockwise"></i>
+                            Reabrir Caixa para Ajustes</button>
+                    </form>
+                <?php endif; ?>
+                <button onclick="window.print()" class="btn btn-primary btn-imprimir fw-bold"><i
+                        class="bi bi-printer"></i> Imprimir Relatório</button>
+            </div>
         </div>
 
         <!-- Cabeçalho do Relatório -->
@@ -37,10 +79,14 @@
         <div class="row mb-4">
             <div class="col-6">
                 <p class="mb-1">Total de Comandas Fechadas: <strong><?= $resumo['qtd_comandas'] ?? 0 ?></strong></p>
-                <p class="mb-1">Subtotal dos Itens: <strong>R$ <?= number_format($resumo['total_subtotal'] ?? 0, 2, ',', '.') ?></strong></p>
-                <p class="mb-1">Total de Descontos: <strong class="text-danger">- R$ <?= number_format($resumo['total_desconto'] ?? 0, 2, ',', '.') ?></strong></p>
-                <p class="mb-1">Taxa de Serviço (10%): <strong>R$ <?= number_format($resumo['total_taxa'] ?? 0, 2, ',', '.') ?></strong></p>
-                <p class="mb-1">Cover Artístico: <strong>R$ <?= number_format($resumo['total_cover'] ?? 0, 2, ',', '.') ?></strong></p>
+                <p class="mb-1">Subtotal dos Itens: <strong>R$
+                        <?= number_format($resumo['total_subtotal'] ?? 0, 2, ',', '.') ?></strong></p>
+                <p class="mb-1">Total de Descontos: <strong class="text-danger">- R$
+                        <?= number_format($resumo['total_desconto'] ?? 0, 2, ',', '.') ?></strong></p>
+                <p class="mb-1">Taxa de Serviço (10%): <strong>R$
+                        <?= number_format($resumo['total_taxa'] ?? 0, 2, ',', '.') ?></strong></p>
+                <p class="mb-1">Cover Artístico: <strong>R$
+                        <?= number_format($resumo['total_cover'] ?? 0, 2, ',', '.') ?></strong></p>
             </div>
             <div class="col-6 text-end">
                 <h5 class="text-muted mb-1">FATURAMENTO TOTAL</h5>
@@ -59,15 +105,15 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <?php 
+                    <?php
                     $total_recebido = 0;
-                    foreach ($pagamentos as $forma => $valor): 
+                    foreach ($pagamentos as $forma => $valor):
                         $total_recebido += $valor;
-                    ?>
-                    <tr>
-                        <td class="text-uppercase"><?= $forma ?></td>
-                        <td class="text-end fw-bold">R$ <?= number_format($valor, 2, ',', '.') ?></td>
-                    </tr>
+                        ?>
+                        <tr>
+                            <td class="text-uppercase"><?= $forma ?></td>
+                            <td class="text-end fw-bold">R$ <?= number_format($valor, 2, ',', '.') ?></td>
+                        </tr>
                     <?php endforeach; ?>
                     <tr class="table-dark fw-bold">
                         <td>TOTAL RECEBIDO</td>
@@ -90,11 +136,11 @@
                 </thead>
                 <tbody>
                     <?php foreach ($itens_vendidos as $item): ?>
-                    <tr>
-                        <td><?= $item['nome_snapshot'] ?></td>
-                        <td class="text-center"><?= (float)$item['qtd'] ?></td>
-                        <td class="text-end">R$ <?= number_format($item['total'], 2, ',', '.') ?></td>
-                    </tr>
+                        <tr>
+                            <td><?= $item['nome_snapshot'] ?></td>
+                            <td class="text-center"><?= (float) $item['qtd'] ?></td>
+                            <td class="text-end">R$ <?= number_format($item['total'], 2, ',', '.') ?></td>
+                        </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>

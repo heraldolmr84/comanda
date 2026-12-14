@@ -12,13 +12,13 @@ class CaixaController
     {
         \Core\Auth::requireRole(['gerente', 'caixa']);
     }
-    
+
     public function index()
     {
         $caixaModel = new Caixa();
         $sessao = $caixaModel->getSessaoAberta();
+        $sessoes = $caixaModel->listarSessoes(1);
 
-        // Se o caixa estiver aberto, precisamos ver se há mesas abertas
         $mesas_abertas = 0;
         if ($sessao) {
             $db = Database::getInstance();
@@ -48,13 +48,18 @@ class CaixaController
     {
         $db = Database::getInstance();
 
-        // Verifica se existem mesas abertas ou aguardando pagamento
-        $stmt = $db->prepare("SELECT COUNT(*) FROM comandas WHERE status IN ('aberta', 'aguardando_pagamento')");
+        // 1. Cancela comandas virtuais sem mesa (ex: cartões da balança esquecidos)
+        $db->exec("UPDATE comandas SET status = 'cancelada', fechada_em = now() 
+                   WHERE status IN ('aberta', 'aguardando_pagamento') AND mesa_id IS NULL");
+
+        // 2. Verifica se ainda há mesas físicas com conta aberta
+        $stmt = $db->prepare("SELECT COUNT(*) FROM comandas 
+                              WHERE status IN ('aberta', 'aguardando_pagamento') 
+                              AND mesa_id IS NOT NULL");
         $stmt->execute();
         $mesas_abertas = $stmt->fetchColumn();
 
         if ($mesas_abertas > 0) {
-            // Se tiver mesa aberta, bloqueia o fechamento e volta com erro
             header('Location: ' . BASE_URL . '/caixa?erro=mesas_abertas');
             exit;
         }
@@ -72,6 +77,28 @@ class CaixaController
         exit;
     }
 
+    public function reabrir($sessao_id)
+    {
+        // Apenas gerente e admin (admin tem passe livre no Auth::requireRole)
+        \Core\Auth::requireRole(['gerente']);
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ' . BASE_URL . '/caixa');
+            exit;
+        }
+
+        $caixaModel = new Caixa();
+        // Verifica se já existe outro caixa aberto para não ferir o índice único
+        if ($caixaModel->getSessaoAberta()) {
+            header('Location: ' . BASE_URL . '/caixa?erro=caixa_aberto');
+            exit;
+        }
+
+        $caixaModel->reabrir($sessao_id);
+        header('Location: ' . BASE_URL . '/caixa?msg=reaberto');
+        exit;
+    }
+
     public function relatorio($sessao_id)
     {
         $db = Database::getInstance();
@@ -83,6 +110,9 @@ class CaixaController
 
         if (!$sessao)
             die("Sessão de caixa não encontrada.");
+
+        $caixaModel = new Caixa();
+        $outro_caixa_aberto = ($sessao['status'] === 'fechado' && $caixaModel->getSessaoAberta() !== false);
 
         // Datas para o filtro
         $data_abertura = $sessao['data_abertura'];

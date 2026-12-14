@@ -162,9 +162,9 @@ class ApiController
 
             // TRAVA DE SEGURANÇA NA API
             $stmtPend = $db->prepare("SELECT COUNT(*) FROM comanda_itens WHERE comanda_id = :id AND status IN ('pendente', 'em_preparo')");
-            
+
             $stmtPend->execute(['id' => $dados['comanda_id']]);
-            
+
             if ($stmtPend->fetchColumn() > 0) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'erro' => 'Existem itens em produção. Cancele-os antes de fechar a conta.']);
@@ -378,6 +378,15 @@ class ApiController
         try {
             $db = Database::getInstance();
             $cartao = $dados['cartao'];
+
+            // TRAVA: Verifica se o caixa está aberto
+            $caixaModel = new \App\Models\Caixa();
+            $sessao = $caixaModel->getSessaoAberta();
+            if (!$sessao) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'erro' => 'O caixa está FECHADO. Abra o caixa antes de lançar itens na balança.']);
+                return;
+            }
 
             // 1. Procura uma comanda aberta para este cartão
             $stmtCom = $db->prepare("SELECT id FROM comandas WHERE cartao_numero = :cartao AND status = 'aberta' LIMIT 1");

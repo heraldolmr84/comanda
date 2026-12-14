@@ -15,6 +15,10 @@ class BalancaController
 
     public function index()
     {
+
+        $caixaModel = new \App\Models\Caixa();
+        $caixa_aberto = $caixaModel->getSessaoAberta() !== false;
+
         $mesaModel = new Mesa();
         $produtoModel = new Produto();
 

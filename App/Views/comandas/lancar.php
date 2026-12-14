@@ -31,8 +31,10 @@
 
 <?php if (isset($_GET['erro']) && $_GET['erro'] === 'pendentes'): ?>
     <div class="alert alert-danger alert-dismissible fade show shadow-sm">
-        <i class="bi bi-x-octagon-fill"></i> <strong>Conta Bloqueada:</strong> Existem itens na cozinha/bar aguardando preparo.
-        Cancele os itens no botão <strong>"X"</strong> do carrinho ou aguarde a cozinha marcar como pronto antes de fechar a conta.
+        <i class="bi bi-x-octagon-fill"></i> <strong>Conta Bloqueada:</strong> Existem itens na cozinha/bar aguardando
+        preparo.
+        Cancele os itens no botão <strong>"X"</strong> do carrinho ou aguarde a cozinha marcar como pronto antes de fechar a
+        conta.
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 <?php endif; ?>
@@ -51,7 +53,7 @@
                     foreach ($cardapio as $prod):
                         if ($categoria_atual != $prod['categoria']):
                             $categoria_atual = $prod['categoria'];
-                    ?>
+                            ?>
                             <div class="col-12 mt-3 mb-1">
                                 <h6 class="text-uppercase text-muted fw-bold border-bottom pb-2" style="letter-spacing: 1px;">
                                     <?= $categoria_atual ?>
@@ -106,12 +108,15 @@
                                                     <?= $prod['nome'] ?>
                                                     <?php if (isset($prod['promo_ativa_agora']) && $prod['promo_ativa_agora']): ?>
                                                         <?php if (!empty($prod['is_happy_hour'])): ?>
-                                                            <span class="badge bg-danger ms-1" style="font-size:0.6rem;">HAPPY HOUR</span>
+                                                            <span class="badge bg-danger ms-1" style="font-size:0.6rem;">HAPPY
+                                                                HOUR</span>
                                                         <?php else: ?>
-                                                            <span class="badge bg-warning text-dark ms-1" style="font-size:0.6rem;">PROMOÇÃO</span>
+                                                            <span class="badge bg-warning text-dark ms-1"
+                                                                style="font-size:0.6rem;">PROMOÇÃO</span>
                                                         <?php endif; ?>
                                                     <?php elseif (isset($prod['em_promocao']) && ($prod['em_promocao'] === 't' || $prod['em_promocao'] === true)): ?>
-                                                        <span class="badge bg-secondary ms-1" style="font-size:0.6rem;">PROMO (FORA DE HORÁRIO)</span>
+                                                        <span class="badge bg-secondary ms-1" style="font-size:0.6rem;">PROMO
+                                                            (FORA DE HORÁRIO)</span>
                                                     <?php endif; ?>
                                                 </h6>
                                                 <button class="btn btn-sm text-danger p-0 ms-2" title="Marcar como esgotado"
@@ -256,11 +261,11 @@
         let produtoSelecionadoNoModal = null;
         let produtoComplementoAtual = null;
 
-        document.addEventListener("DOMContentLoaded", function() {
+        document.addEventListener("DOMContentLoaded", function () {
             atualizarInterfaceCarrinho();
 
             document.querySelectorAll('.add-to-cart-btn').forEach(btn => {
-                btn.addEventListener('click', function() {
+                btn.addEventListener('click', function () {
                     const id = parseInt(this.dataset.id);
                     const nome = this.dataset.nome;
                     const preco = parseFloat(this.dataset.preco);
@@ -298,8 +303,15 @@
                         variacoes.forEach(v => {
                             let controlaVar = (v.controla_estoque === true || v.controla_estoque === 't');
                             let estoqueVar = controlaVar ? (parseFloat(v.estoque_atual) || 0) : 0;
-                            let textoEstoque = controlaVar ? ` (Estoque: ${estoqueVar})` : '';
-                            select.innerHTML += `<option value="${v.id}" data-preco="${v.preco}" data-controla="${controlaVar}" data-estoque="${estoqueVar}">${v.nome} - R$ ${parseFloat(v.preco).toFixed(2).replace('.', ',')}${textoEstoque}</option>`;
+
+                            let extras = [];
+                            if (controlaVar) extras.push(`Estoque: ${estoqueVar}`);
+                            if (v.promo_ativa_agora) {
+                                extras.push(v.is_happy_hour ? 'HAPPY HOUR' : 'PROMOÇÃO');
+                            }
+                            let textoExtras = extras.length ? ` (${extras.join(' | ')})` : '';
+
+                            select.innerHTML += `<option value="${v.id}" data-preco="${v.preco}" data-controla="${controlaVar}" data-estoque="${estoqueVar}">${v.nome} - R$ ${parseFloat(v.preco).toFixed(2).replace('.', ',')}${textoExtras}</option>`;
                         });
                         document.getElementById('input-qtd-variacao').value = 1;
                         new bootstrap.Modal(document.getElementById('modalVariacao')).show();
@@ -502,16 +514,16 @@
             const cartao = document.getElementById('identificador-cartao').value || '1';
 
             fetch(`${BASE_URL}/api/lancarItens`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        comanda_id: COMANDA_ID,
-                        itens: itensNovos,
-                        cartao: cartao
-                    })
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    comanda_id: COMANDA_ID,
+                    itens: itensNovos,
+                    cartao: cartao
                 })
+            })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
@@ -538,11 +550,11 @@
 
             if (confirm(msg)) {
                 fetch(`${BASE_URL}/api/cancelarComanda/${COMANDA_ID}`, {
-                        method: 'POST',
-                        headers: {
-                            'Accept': 'application/json'
-                        }
-                    })
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                })
                     .then(res => res.json())
                     .then(data => {
                         if (data.success) {
@@ -559,8 +571,8 @@
         function esgotarProduto(id, nome) {
             if (confirm(`O "${nome}" acabou no estoque?`)) {
                 fetch(`${BASE_URL}/api/esgotarProduto/${id}`, {
-                        method: 'POST'
-                    })
+                    method: 'POST'
+                })
                     .then(res => res.json()).then(data => {
                         if (data.success) window.location.reload();
                         else alert('Erro.');
@@ -627,7 +639,7 @@
             });
 
             document.querySelectorAll('.comp-checkbox').forEach(chk => {
-                chk.addEventListener('change', function() {
+                chk.addEventListener('change', function () {
                     const grupoId = this.dataset.grupo;
                     const max = parseInt(this.dataset.max);
                     const checkadosNoGrupo = document.querySelectorAll(`.comp-checkbox[data-grupo="${grupoId}"]:checked`);

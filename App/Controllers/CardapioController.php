@@ -144,19 +144,48 @@ class CardapioController
             $nome = trim($_POST['nome']);
             $preco = str_replace(',', '.', $_POST['preco']);
 
+            $controla = isset($_POST['controla_estoque_var']);
+            $estoque = ($controla && !empty($_POST['estoque_var']))
+                ? (float) str_replace(',', '.', $_POST['estoque_var'])
+                : null;
+
+            $em_promocao = isset($_POST['em_promocao_var']);
+            $tipo_promocao = $_POST['tipo_promocao_var'] ?? null;
+            $valor_promocao = $_POST['valor_promocao_var'] ?? 0;
+            $hora_inicio = $_POST['promo_hora_inicio_var'] ?? null;
+            $hora_fim = $_POST['promo_hora_fim_var'] ?? null;
+
             if ($produto_id > 0 && !empty($nome) && is_numeric($preco)) {
                 $prodModel = new Produto();
                 try {
-
-                    $controla = isset($_POST['controla_estoque_var']);
-                    $estoque = ($controla && !empty($_POST['estoque_var'])) ? (float) $_POST['estoque_var'] : null;
-
-                    $prodModel->adicionarVariacao($produto_id, $nome, $preco, $controla, $estoque);
+                    // AQUI ESTÁ O $novoId: captura o retorno do Model
+                    $novoId = $prodModel->adicionarVariacao(
+                        $produto_id,
+                        $nome,
+                        $preco,
+                        $controla,
+                        $estoque,
+                        $em_promocao,
+                        $tipo_promocao,
+                        $valor_promocao,
+                        $hora_inicio,
+                        $hora_fim
+                    );
 
                     // Se for requisição AJAX (Fetch), responde com JSON
                     if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
                         header('Content-Type: application/json');
-                        echo json_encode(['success' => true, 'nome' => $nome, 'preco' => $preco, 'estoque' => $estoque, 'controla' => $controla]);
+                        echo json_encode([
+                            'success' => true,
+                            'variacao_id' => $novoId, // <-- Enviado para o JS montar o botão Promo
+                            'nome' => $nome,
+                            'preco' => $preco,
+                            'em_promocao' => $em_promocao,
+                            'tipo_promocao' => $tipo_promocao,
+                            'valor_promocao' => $valor_promocao,
+                            'hora_inicio' => $hora_inicio,
+                            'hora_fim' => $hora_fim
+                        ]);
                         exit;
                     }
                 } catch (\Exception $e) {
@@ -168,8 +197,26 @@ class CardapioController
                 }
             }
         }
-        header('Location: ' . BASE_URL . '/cardapio');
+        header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
         exit;
+    }
+
+    public function salvarPromocaoVariacao()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $variacao_id = (int) $_POST['variacao_id'];
+            $em_promocao = isset($_POST['em_promocao_var']);
+            $tipo_promocao = $_POST['tipo_promocao_var'] ?? null;
+            $valor_promocao = $_POST['valor_promocao_var'] ?? 0;
+            $hora_inicio = $_POST['promo_hora_inicio_var'] ?? null;
+            $hora_fim = $_POST['promo_hora_fim_var'] ?? null;
+
+            $prodModel = new Produto();
+            $ok = $prodModel->atualizarPromocaoVariacao($variacao_id, $em_promocao, $tipo_promocao, $valor_promocao, $hora_inicio, $hora_fim);
+            echo json_encode(['success' => (bool) $ok]);
+            exit;
+        }
     }
 
     public function statusProduto($id)
@@ -239,11 +286,13 @@ class CardapioController
             $nome = trim($_POST['nome']);
             $min = (int) $_POST['min_escolhas'];
             $max = (int) $_POST['max_escolhas'];
-            $obrigatorio = isset($_POST['obrigatorio']);
+            $obrigatorio = !empty($_POST['obrigatorio']); // Se marcado, vem 'on' ou '1'
             $regra = $_POST['regra_calculo'] ?? 'soma';
 
-            $compModel = new \App\Models\Complemento();
-            $compModel->atualizarGrupo($id, $nome, $min, $max, $obrigatorio, $regra);
+            if ($id > 0 && !empty($nome)) {
+                $compModel = new \App\Models\Complemento();
+                $compModel->atualizarGrupo($id, $nome, $min, $max, $obrigatorio, $regra);
+            }
         }
         header('Location: ' . BASE_URL . '/cardapio?tab=adicionais');
         exit;

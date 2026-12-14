@@ -8,7 +8,16 @@
             </div>
 
             <div class="card-body p-4 bg-light">
-                <form id="form-balanca">
+
+                <?php if (!$caixa_aberto): ?>
+                    <div class="alert alert-danger fw-bold text-center">
+                        <i class="bi bi-exclamation-octagon-fill"></i> O CAIXA ESTÁ FECHADO.<br>
+                        <small class="fw-normal">Peça ao gerente para abrir o caixa antes de lançar itens na
+                            balança.</small>
+                    </div>
+                <?php endif; ?>
+
+                <form id="form-balanca" <?= !$caixa_aberto ? 'style="pointer-events:none; opacity:0.5;"' : '' ?>>
                     <div class="mb-4">
                         <label class="form-label fw-bold fs-5">2. Cartão de Consumo</label>
                         <input type="text" id="cartao-input"

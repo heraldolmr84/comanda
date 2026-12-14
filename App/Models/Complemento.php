@@ -13,10 +13,11 @@ class Complemento
     }
 
     // Busca todos os grupos e seus itens
+    // Busca todos os grupos e seus itens (com regra_calculo e obrigatorio corretos)
     public function listarTudo($estabelecimento_id = 1)
     {
         $stmt = $this->db->prepare("
-            SELECT g.id, g.nome, g.min_escolhas, g.max_escolhas, g.obrigatorio,
+            SELECT g.id, g.nome, g.min_escolhas, g.max_escolhas, g.obrigatorio, g.regra_calculo,
                    c.id AS complemento_id, c.nome AS complemento_nome, c.preco_adicional
             FROM grupos_complementos g
             LEFT JOIN complementos c ON c.grupo_id = g.id AND c.excluido_em IS NULL
@@ -34,7 +35,9 @@ class Complemento
                     'nome' => $row['nome'],
                     'min' => $row['min_escolhas'],
                     'max' => $row['max_escolhas'],
-                    'obrigatorio' => $row['obrigatorio'] === 't',
+                    // Aceita 't', true, 1 ou '1' independente do driver PDO
+                    'obrigatorio' => ($row['obrigatorio'] === 't' || $row['obrigatorio'] === true || $row['obrigatorio'] === 1 || $row['obrigatorio'] === '1'),
+                    'regra' => $row['regra_calculo'] ?? 'soma', // <-- AQUI ESTAVA FALTANDO
                     'itens' => []
                 ];
             }
@@ -49,18 +52,19 @@ class Complemento
         return array_values($grupos);
     }
 
-    public function criarGrupo($nome, $min, $max, $obrigatorio, $estabelecimento_id = 1)
+    public function criarGrupo($nome, $min, $max, $obrigatorio, $estabelecimento_id = 1, $regra = 'soma')
     {
         $stmt = $this->db->prepare("
-            INSERT INTO grupos_complementos (estabelecimento_id, nome, min_escolhas, max_escolhas, obrigatorio) 
-            VALUES (:estab, :nome, :min, :max, :obrig)
+            INSERT INTO grupos_complementos (estabelecimento_id, nome, min_escolhas, max_escolhas, obrigatorio, regra_calculo) 
+            VALUES (:estab, :nome, :min, :max, :obrig, :regra)
         ");
         return $stmt->execute([
             'estab' => $estabelecimento_id,
             'nome' => $nome,
-            'min' => $min,
-            'max' => $max,
-            'obrig' => $obrigatorio ? 'true' : 'false'
+            'min' => (int) $min,
+            'max' => (int) $max,
+            'obrig' => $obrigatorio ? 'true' : 'false',
+            'regra' => $regra
         ]);
     }
 
@@ -68,16 +72,20 @@ class Complemento
     {
         $stmt = $this->db->prepare("
             UPDATE grupos_complementos 
-            SET nome = :nome, min_escolhas = :min, max_escolhas = :max, obrigatorio = :obrig, regra_calculo = :regra 
+            SET nome = :nome, 
+                min_escolhas = :min, 
+                max_escolhas = :max, 
+                obrigatorio = :obrig, 
+                regra_calculo = :regra 
             WHERE id = :id
         ");
         return $stmt->execute([
             'nome' => $nome,
-            'min' => $min,
-            'max' => $max,
+            'min' => (int) $min,
+            'max' => (int) $max,
             'obrig' => $obrigatorio ? 'true' : 'false',
             'regra' => $regra,
-            'id' => $id
+            'id' => (int) $id
         ]);
     }
 

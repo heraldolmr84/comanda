@@ -20,10 +20,43 @@ class Categoria
             FROM categorias c
             LEFT JOIN categorias p ON p.id = c.categoria_pai_id
             WHERE c.estabelecimento_id = :estab AND c.excluido_em IS NULL 
-            ORDER BY COALESCE(c.categoria_pai_id, c.id), c.nome ASC
+            ORDER BY c.ordem ASC, c.nome ASC
         ");
         $stmt->execute(['estab' => $estabelecimento_id]);
-        return $stmt->fetchAll();
+        $todas = $stmt->fetchAll();
+
+        // Agrupa as categorias pelo ID do pai (0 representa as categorias principais / raiz)
+        $porPai = [];
+        foreach ($todas as $cat) {
+            $paiId = $cat['categoria_pai_id'] ?? 0;
+            $porPai[$paiId][] = $cat;
+        }
+
+        // Monta a árvore recursivamente (Pai sempre antes das Filhas)
+        $ordenadas = [];
+        $montarArvore = function ($paiId) use (&$montarArvore, &$ordenadas, $porPai) {
+            if (!isset($porPai[$paiId]))
+                return;
+            foreach ($porPai[$paiId] as $cat) {
+                $ordenadas[] = $cat;
+                // Adiciona as filhas logo abaixo deste pai
+                $montarArvore($cat['id']);
+            }
+        };
+
+        $montarArvore(0);
+
+        // Segurança: se houver alguma categoria órfã, adiciona no final para não sumir da lista
+        if (count($ordenadas) < count($todas)) {
+            $idsAdicionados = array_column($ordenadas, 'id');
+            foreach ($todas as $cat) {
+                if (!in_array($cat['id'], $idsAdicionados)) {
+                    $ordenadas[] = $cat;
+                }
+            }
+        }
+
+        return $ordenadas;
     }
 
     // Busca apenas as categorias Pai (para preencher o select de cadastro)
