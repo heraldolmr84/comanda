@@ -27,21 +27,32 @@ class UsuariosController
             $senha = $_POST['senha'];
             $perfil = $_POST['perfil'];
 
-            if (!empty($nome) && !empty($email) && !empty($senha)) {
-                $usuarioModel = new Usuario();
-                try {
-                    $usuarioModel->criar($nome, $email, $senha, $perfil);
-                    // Redireciona com sucesso
-                    header('Location: ' . BASE_URL . '/usuarios?msg=sucesso');
-                    exit;
-                } catch (\Exception $e) {
-                    // Trata e-mail duplicado
-                    $erro = "Erro ao cadastrar: O e-mail já está em uso.";
-                    require_once __DIR__ . '/../Views/usuarios/index.php';
-                    return;
+            if (empty($nome) || empty($email) || empty($senha)) {
+                header('Location: ' . BASE_URL . '/usuarios?erro=campos');
+                exit;
+            }
+
+            $usuarioModel = new Usuario();
+            try {
+                $usuarioModel->criar($nome, $email, $senha, $perfil);
+                header('Location: ' . BASE_URL . '/usuarios?msg=sucesso');
+                exit;
+            } catch (\PDOException $e) {
+                // 23505 = unique_violation no PostgreSQL
+                if ($e->getCode() === '23505') {
+                    header('Location: ' . BASE_URL . '/usuarios?erro=email_duplicado');
+                } else {
+                    error_log('Erro ao cadastrar usuário: ' . $e->getMessage());
+                    header('Location: ' . BASE_URL . '/usuarios?erro=generico');
                 }
+                exit;
+            } catch (\Exception $e) {
+                error_log('Erro ao cadastrar usuário: ' . $e->getMessage());
+                header('Location: ' . BASE_URL . '/usuarios?erro=generico');
+                exit;
             }
         }
+
         header('Location: ' . BASE_URL . '/usuarios');
         exit;
     }

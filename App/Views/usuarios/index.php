@@ -19,8 +19,17 @@
     </div>
 <?php endif; ?>
 
-<?php if (isset($erro)): ?>
-    <div class="alert alert-danger"><?= $erro ?></div>
+<?php if (isset($_GET['erro'])): ?>
+    <div class="alert alert-danger alert-dismissible fade show">
+        <?php if ($_GET['erro'] === 'email_duplicado'): ?>
+            Erro ao cadastrar: O e-mail já está em uso.
+        <?php elseif ($_GET['erro'] === 'campos'): ?>
+            Erro ao cadastrar: Preencha todos os campos obrigatórios.
+        <?php else: ?>
+            Erro ao cadastrar usuário. Tente novamente.
+        <?php endif; ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
 <?php endif; ?>
 
 <div class="row">

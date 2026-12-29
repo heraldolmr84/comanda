@@ -24,6 +24,9 @@ require_once __DIR__ . '/../layouts/header.php';
                 <a href="<?= BASE_URL ?>/usuarios" class="btn btn-dark btn-sm me-2"><i class="bi bi-people"></i> Equipe</a>
                 <a href="<?= BASE_URL ?>/cardapio" class="btn btn-dark btn-sm me-2"><i class="bi bi-journal-text"></i>
                     Cardápio</a>
+                <a href="<?= BASE_URL ?>/estabelecimento" class="btn btn-dark btn-sm me-2">
+                    <i class="bi bi-shop"></i> Estabelecimento
+                </a>
             <?php endif; ?>
 
             <!-- Botão do Caixa (Gerente e Caixa) -->

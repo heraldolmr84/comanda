@@ -19,3 +19,7 @@
 .mesa-card.reservada {
     background-color: #fff3cd !important;
 }
+
+@media print {
+    .logo-print { filter: grayscale(100%); }
+}

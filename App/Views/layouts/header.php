@@ -1,10 +1,17 @@
+<?php
+$estabAtual = \App\Models\Estabelecimento::getAtual();
+$logoEstab = $estabAtual['logo_url'] ?? null;
+$nomeEstab = $estabAtual['nome'] ?? 'Comanda Digital';
+?>
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Comanda Digital</title>
+    <link rel="icon" type="image/svg+xml" href="<?= BASE_URL ?>/assets/img/logo-icon.svg">
+    <title><?= htmlspecialchars($nomeEstab) ?> - Comanda Digital</title>
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/bootstrap.min.css">
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/font/bootstrap-icons.css">
     <!-- Caminho corrigido com a BASE_URL -->
@@ -19,7 +26,17 @@
 <body class="bg-light">
     <nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
         <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1"><i class="bi bi-journal-check"></i> Comanda Digital</span>
+            <a class="navbar-brand mb-0 h1 d-flex align-items-center" href="<?= BASE_URL ?>/">
+                <?php if ($logoEstab): ?>
+                    <img src="<?= str_starts_with($logoEstab, 'http') ? $logoEstab : BASE_URL . $logoEstab ?>"
+                        alt="<?= htmlspecialchars($nomeEstab) ?>" height="34" class="me-2 rounded">
+                <?php else: ?>
+                    <img src="<?= BASE_URL ?>/assets/img/logo-icon.svg" alt="Comanda Digital" height="34" class="me-2">
+                <?php endif; ?>
+                <span>
+                    <?= htmlspecialchars($nomeEstab) ?>
+                </span>
+            </a>
             <div class="d-flex align-items-center">
                 <span class="text-white me-3">
                     <i class="bi bi-person-circle"></i>
