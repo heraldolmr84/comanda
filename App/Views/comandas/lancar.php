@@ -4,7 +4,7 @@
 <div class="card shadow-sm mb-4 border-0">
     <div class="card-body d-flex justify-content-between align-items-center bg-white rounded">
         <div>
-            <h3 class="fw-bold mb-0 text-dark">Mesa <?= $comanda['mesa_numero'] ?></h3>
+            <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt-cutoff"></i> Mesa <?= $comanda['mesa_numero'] ?></h3>
             <span class="text-muted">Comanda #<?= $comanda['numero'] ?></span>
         </div>
         <div class="text-center">
@@ -53,7 +53,7 @@
                     foreach ($cardapio as $prod):
                         if ($categoria_atual != $prod['categoria']):
                             $categoria_atual = $prod['categoria'];
-                            ?>
+                    ?>
                             <div class="col-12 mt-3 mb-1">
                                 <h6 class="text-uppercase text-muted fw-bold border-bottom pb-2" style="letter-spacing: 1px;">
                                     <?= $categoria_atual ?>
@@ -261,11 +261,11 @@
         let produtoSelecionadoNoModal = null;
         let produtoComplementoAtual = null;
 
-        document.addEventListener("DOMContentLoaded", function () {
+        document.addEventListener("DOMContentLoaded", function() {
             atualizarInterfaceCarrinho();
 
             document.querySelectorAll('.add-to-cart-btn').forEach(btn => {
-                btn.addEventListener('click', function () {
+                btn.addEventListener('click', function() {
                     const id = parseInt(this.dataset.id);
                     const nome = this.dataset.nome;
                     const preco = parseFloat(this.dataset.preco);
@@ -514,16 +514,16 @@
             const cartao = document.getElementById('identificador-cartao').value || '1';
 
             fetch(`${BASE_URL}/api/lancarItens`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    comanda_id: COMANDA_ID,
-                    itens: itensNovos,
-                    cartao: cartao
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        comanda_id: COMANDA_ID,
+                        itens: itensNovos,
+                        cartao: cartao
+                    })
                 })
-            })
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
@@ -550,11 +550,11 @@
 
             if (confirm(msg)) {
                 fetch(`${BASE_URL}/api/cancelarComanda/${COMANDA_ID}`, {
-                    method: 'POST',
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-                })
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    })
                     .then(res => res.json())
                     .then(data => {
                         if (data.success) {
@@ -571,8 +571,8 @@
         function esgotarProduto(id, nome) {
             if (confirm(`O "${nome}" acabou no estoque?`)) {
                 fetch(`${BASE_URL}/api/esgotarProduto/${id}`, {
-                    method: 'POST'
-                })
+                        method: 'POST'
+                    })
                     .then(res => res.json()).then(data => {
                         if (data.success) window.location.reload();
                         else alert('Erro.');
@@ -639,7 +639,7 @@
             });
 
             document.querySelectorAll('.comp-checkbox').forEach(chk => {
-                chk.addEventListener('change', function () {
+                chk.addEventListener('change', function() {
                     const grupoId = this.dataset.grupo;
                     const max = parseInt(this.dataset.max);
                     const checkadosNoGrupo = document.querySelectorAll(`.comp-checkbox[data-grupo="${grupoId}"]:checked`);

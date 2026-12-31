@@ -1,45 +1,48 @@
 <?php require_once __DIR__ . '/../layouts/header.php'; ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h2 class="fw-bold text-white bg-dark p-2 rounded d-inline-block"><i class="bi bi-fire"></i> KDS -
-            <?= ucfirst($setorAtual) ?>
-        </h2>
-        <div class="btn-group ms-3">
-            <a href="<?= BASE_URL ?>/cozinha/index/cozinha"
-                class="btn btn-outline-dark <?= $setorAtual == 'cozinha' ? 'active' : '' ?>">Cozinha</a>
-            <a href="<?= BASE_URL ?>/cozinha/index/bar"
-                class="btn btn-outline-dark <?= $setorAtual == 'bar' ? 'active' : '' ?>">Bar</a>
+<div class="container-fluid px-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-white bg-dark p-2 rounded d-inline-block"><i class="bi bi-fire"></i> KDS - <?= ucfirst($setorAtual) ?></h2>
+            </h2>
+            <div class="btn-group ms-3">
+                <a href="<?= BASE_URL ?>/cozinha/index/cozinha"
+                    class="btn btn-outline-dark <?= $setorAtual == 'cozinha' ? 'active' : '' ?>">Cozinha</a>
+                <a href="<?= BASE_URL ?>/cozinha/index/bar"
+                    class="btn btn-outline-dark <?= $setorAtual == 'bar' ? 'active' : '' ?>">Bar</a>
+            </div>
+        </div>
+        <a href="<?= BASE_URL ?>/" class="btn btn-outline-light border-dark text-dark">Voltar ao Salão</a>
+    </div>
+
+    <div class="row">
+        <!-- COLUNA: PENDENTES -->
+        <div class="col-md-4">
+            <div class="card bg-danger text-white mb-3 border-0">
+                <div class="card-header fw-bold text-uppercase">Pedidos Pendentes</div>
+            </div>
+            <div id="coluna-pendente" class="kanban-col"></div>
+        </div>
+
+        <!-- COLUNA: EM PREPARO -->
+        <div class="col-md-4">
+            <div class="card bg-warning text-dark mb-3 border-0">
+                <div class="card-header fw-bold text-uppercase">Em Preparo</div>
+            </div>
+            <div id="coluna-preparo" class="kanban-col"></div>
+        </div>
+
+        <!-- COLUNA: PRONTOS -->
+        <div class="col-md-4">
+            <div class="card bg-success text-white mb-3 border-0">
+                <div class="card-header fw-bold text-uppercase">Prontos para Entregar</div>
+            </div>
+            <div id="coluna-pronto" class="kanban-col"></div>
         </div>
     </div>
-    <a href="<?= BASE_URL ?>/" class="btn btn-outline-light border-dark text-dark">Voltar ao Salão</a>
 </div>
 
-<div class="row">
-    <!-- COLUNA: PENDENTES -->
-    <div class="col-md-4">
-        <div class="card bg-danger text-white mb-3 border-0">
-            <div class="card-header fw-bold text-uppercase">Pedidos Pendentes</div>
-        </div>
-        <div id="coluna-pendente" class="kanban-col"></div>
-    </div>
 
-    <!-- COLUNA: EM PREPARO -->
-    <div class="col-md-4">
-        <div class="card bg-warning text-dark mb-3 border-0">
-            <div class="card-header fw-bold text-uppercase">Em Preparo</div>
-        </div>
-        <div id="coluna-preparo" class="kanban-col"></div>
-    </div>
-
-    <!-- COLUNA: PRONTOS -->
-    <div class="col-md-4">
-        <div class="card bg-success text-white mb-3 border-0">
-            <div class="card-header fw-bold text-uppercase">Prontos para Entregar</div>
-        </div>
-        <div id="coluna-pronto" class="kanban-col"></div>
-    </div>
-</div>
 
 <style>
     .kanban-col {
@@ -95,12 +98,10 @@
             if (item.status === 'pendente') {
                 html += `<button class="btn btn-warning btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'em_preparo', this)">Iniciar Preparo</button>`;
                 pendentes.innerHTML += html + '</div></div>';
-            }
-            else if (item.status === 'em_preparo') {
+            } else if (item.status === 'em_preparo') {
                 html += `<button class="btn btn-success btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'pronto', this)">Marcar como Pronto</button>`;
                 preparo.innerHTML += html + '</div></div>';
-            }
-            else if (item.status === 'pronto') {
+            } else if (item.status === 'pronto') {
                 html += `<button class="btn btn-primary btn-sm w-100 fw-bold" onclick="mudarStatus(${item.id}, 'entregue', this)">Entregue ao Cliente</button>`;
                 prontos.innerHTML += html + '</div></div>';
             }
@@ -116,10 +117,15 @@
         btnElement.disabled = true;
 
         fetch(`${BASE_URL}/api/mudarStatusItem`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ item_id: itemId, novo_status: novoStatus })
-        })
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    item_id: itemId,
+                    novo_status: novoStatus
+                })
+            })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {

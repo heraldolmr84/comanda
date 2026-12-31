@@ -157,34 +157,42 @@ class ApiController
             return;
         }
 
+        $forma = $dados['forma_pagamento'] ?? '';
+        $autorizacao = trim($dados['autorizacao'] ?? '');
+
+        if (in_array($forma, ['credito', 'debito']) && $autorizacao === '') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'erro' => 'Informe o número do comprovante (NSU) para pagamentos em cartão.']);
+            return;
+        }
+
         try {
             $db = Database::getInstance();
 
-            // TRAVA DE SEGURANÇA NA API
+            // Trava: não permite fechar se houver itens em produção
             $stmtPend = $db->prepare("SELECT COUNT(*) FROM comanda_itens WHERE comanda_id = :id AND status IN ('pendente', 'em_preparo')");
-
             $stmtPend->execute(['id' => $dados['comanda_id']]);
-
             if ($stmtPend->fetchColumn() > 0) {
                 http_response_code(400);
                 echo json_encode(['success' => false, 'erro' => 'Existem itens em produção. Cancele-os antes de fechar a conta.']);
                 return;
             }
 
-            // Insere o pagamento com o identificador do cartão
+            // Insere o pagamento com o NSU/comprovante
             $stmt = $db->prepare("
                 INSERT INTO pagamentos 
-                (comanda_id, forma_pagamento, valor, valor_recebido, registrado_por, identificador_comanda) 
-                VALUES (:comanda_id, :forma, :valor, :recebido, :registrado_por, :cartao)
+                (comanda_id, forma_pagamento, valor, valor_recebido, autorizacao, registrado_por, identificador_comanda) 
+                VALUES (:comanda_id, :forma, :valor, :recebido, :autorizacao, :registrado_por, :cartao)
             ");
 
             $stmt->execute([
-                'comanda_id' => $dados['comanda_id'],
-                'forma' => $dados['forma_pagamento'],
-                'valor' => $dados['valor'],
-                'recebido' => $dados['valor_recebido'],
+                'comanda_id'     => $dados['comanda_id'],
+                'forma'          => $forma,
+                'valor'          => $dados['valor'],
+                'recebido'       => $dados['valor_recebido'],
+                'autorizacao'    => $autorizacao !== '' ? substr($autorizacao, 0, 100) : null,
                 'registrado_por' => $_SESSION['usuario_id'],
-                'cartao' => $dados['cartao'] ?? 'TODOS'
+                'cartao'         => $dados['cartao'] ?? 'TODOS'
             ]);
 
             // Verifica se o trigger do banco fechou a comanda

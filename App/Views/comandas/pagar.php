@@ -28,7 +28,7 @@
     <div class="col-md-8 col-lg-6">
         <div class="card shadow border-0 mt-4">
             <div class="card-header bg-dark text-white text-center py-3">
-                <h4 class="mb-0">Pagamento - Mesa <?= $comanda['mesa_numero'] ?></h4>
+                <h4 class="mb-0 fw-bold"><i class="bi bi-cash-coin"></i> Pagamento - Mesa <?= $comanda['mesa_numero'] ?></h4>
                 <small>Comanda #<?= $comanda['numero'] ?></small>
             </div>
 
@@ -100,7 +100,15 @@
                             <li class="list-group-item d-flex justify-content-between align-items-center bg-transparent small">
                                 <span><i class="bi bi-check-circle-fill text-success"></i> <?= ucfirst($p['forma_pagamento']) ?>
                                     (Cartão <?= $p['identificador_comanda'] ?>)</span>
-                                <span class="fw-bold">R$ <?= number_format($p['valor'], 2, ',', '.') ?></span>
+                                <span>
+                                    <i class="bi bi-check-circle-fill text-success"></i>
+                                    <?= ucfirst($p['forma_pagamento']) ?>
+                                    <?php if (!empty($p['autorizacao'])): ?>
+                                        <span class="badge bg-secondary ms-1" style="font-size:0.65rem;">
+                                            NSU <?= htmlspecialchars($p['autorizacao']) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </span>
                             </li>
                         <?php endforeach; ?>
                     </ul>
@@ -211,6 +219,18 @@
                         </div>
                     </div>
 
+                    <!-- Campo de comprovante (aparece apenas para crédito/débito) -->
+                    <div class="mb-3" id="div-autorizacao" style="display: none;">
+                        <label class="form-label fw-bold text-primary" for="autorizacao">
+                            <i class="bi bi-upc-scan"></i> Nº do Comprovante / Autorização (NSU)
+                        </label>
+                        <input type="text" class="form-control form-control-lg" id="autorizacao"
+                            placeholder="Ex: 123456" maxlength="30" autocomplete="off">
+                        <div class="form-text">
+                            Informe o número do comprovante.
+                        </div>
+                    </div>
+
                     <!-- Resumo de Abatimento e Troco -->
                     <div class="mb-4 p-3 bg-light border rounded">
                         <div class="d-flex justify-content-between mb-1">
@@ -239,10 +259,21 @@
     const labelValor = document.getElementById('label-valor');
     const resumoAbatido = document.getElementById('resumo-abatido');
     const resumoTroco = document.getElementById('resumo-troco');
+    const divAutorizacao = document.getElementById('div-autorizacao');
+    const inputAutorizacao = document.getElementById('autorizacao');
+
     let cartaoSelecionado = 'TODOS';
 
     let valorAbatidoCalculado = 0;
     let valorRecebidoCalculado = 0;
+
+    function toggleCampoAutorizacao() {
+        const mostrar = (selectForma.value === 'credito' || selectForma.value === 'debito');
+        divAutorizacao.style.display = mostrar ? 'block' : 'none';
+        if (!mostrar) {
+            inputAutorizacao.value = '';
+        }
+    }
 
     function selecionarCartao(cartao, valor) {
         cartaoSelecionado = cartao;
@@ -291,11 +322,22 @@
 
     calcular(); // Calcula ao abrir
 
+    selectForma.addEventListener('change', toggleCampoAutorizacao);
+    toggleCampoAutorizacao();
+
     function finalizarPagamento() {
         const comandaId = document.getElementById('comanda-id').value;
+        const forma = selectForma.value;
+        const autorizacao = inputAutorizacao.value.trim();
 
         if (valorAbatidoCalculado <= 0) {
             alert('O valor deve ser maior que zero.');
+            return;
+        }
+
+        if ((forma === 'credito' || forma === 'debito') && !autorizacao) {
+            alert('Informe o número do comprovante (NSU) para pagamentos em cartão.');
+            inputAutorizacao.focus();
             return;
         }
 
@@ -308,7 +350,8 @@
             forma_pagamento: selectForma.value,
             valor: valorAbatidoCalculado,
             valor_recebido: valorRecebidoCalculado,
-            cartao: cartaoSelecionado
+            cartao: cartaoSelecionado,
+            autorizacao: autorizacao || null
         };
 
         fetch(`${BASE_URL}/api/registrarPagamento`, {

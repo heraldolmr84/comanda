@@ -4,7 +4,7 @@
     <div class="col-md-8 col-lg-6">
         <div class="card shadow border-0">
             <div class="card-header bg-dark text-white text-center py-3">
-                <h3 class="mb-0"><i class="bi bi-speedometer2"></i> Balança / Buffet</h3>
+                <h3 class="mb-0 fw-bold"><i class="bi bi-speedometer2"></i> Balança / Buffet</h3>
             </div>
 
             <div class="card-body p-4 bg-light">

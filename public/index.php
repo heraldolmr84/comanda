@@ -1,9 +1,11 @@
 <?php
-date_default_timezone_set('America/Campo_Grande'); // <-- ADICIONE ESTA LINHA
+date_default_timezone_set('America/Campo_Grande');
 // ... (resto do código do index.php)
 session_start();
 // Define a URL base do projeto
 define('BASE_URL', '/comanda');
+
+define('APP_VERSION', '1.0.0');
 
 // Exibe erros durante o desenvolvimento
 ini_set('display_errors', 1);

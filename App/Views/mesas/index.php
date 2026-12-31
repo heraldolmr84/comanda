@@ -15,7 +15,7 @@ require_once __DIR__ . '/../layouts/header.php';
     <?php endif; ?>
 
     <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
-        <h2 class="fw-bold">Salão - Mesas</h2>
+        <h2 class="fw-bold"><i class="bi bi-grid-3x3-gap-fill"></i> Salão - Mesas</h2>
         <div>
             <!-- Botões restritos a Gerente/Admin -->
             <?php if (in_array($_SESSION['usuario_perfil'], ['admin', 'gerente'])): ?>
@@ -26,6 +26,9 @@ require_once __DIR__ . '/../layouts/header.php';
                     Cardápio</a>
                 <a href="<?= BASE_URL ?>/estabelecimento" class="btn btn-dark btn-sm me-2">
                     <i class="bi bi-shop"></i> Estabelecimento
+                </a>
+                <a href="<?= BASE_URL ?>/relatorios" class="btn btn-info text-dark btn-sm fw-bold me-2">
+                    <i class="bi bi-bar-chart-line-fill"></i> Relatórios
                 </a>
             <?php endif; ?>
 
@@ -127,7 +130,11 @@ require_once __DIR__ . '/../layouts/header.php';
     let caixaAbertoAtual = <?= $caixa_aberto ? 'true' : 'false' ?>;
 
     function atualizarStatusSalao() {
-        fetch(`${BASE_URL}/mesas/statusJson`, { headers: { 'Accept': 'application/json' } })
+        fetch(`${BASE_URL}/mesas/statusJson`, {
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
             .then(res => res.json())
             .then(data => {
                 if (!data || !data.mesas) return;
@@ -191,7 +198,9 @@ require_once __DIR__ . '/../layouts/header.php';
                             const btn = document.createElement('button');
                             btn.className = 'btn btn-sm btn-light shadow-sm btn-reserva-card';
                             btn.style.cssText = 'position: absolute; top: 10px; right: 10px; z-index: 10;';
-                            btn.onclick = function (e) { alternarReserva(m.id, e); };
+                            btn.onclick = function(e) {
+                                alternarReserva(m.id, e);
+                            };
                             card.appendChild(btn);
                         }
                         const btn = card.querySelector('.btn-reserva-card');
@@ -202,7 +211,7 @@ require_once __DIR__ . '/../layouts/header.php';
                     }
                 });
             })
-            .catch(() => { });
+            .catch(() => {});
     }
 
     // Atualiza a cada 5 segundos

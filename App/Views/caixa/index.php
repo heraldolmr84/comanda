@@ -19,7 +19,7 @@
 
         <div class="card shadow border-0 mb-4">
             <div class="card-header bg-dark text-white text-center py-3">
-                <h4 class="mb-0"><i class="bi bi-safe"></i> Controle de Caixa</h4>
+                <h4 class="mb-0 fw-bold"><i class="bi bi-safe-fill"></i> Controle de Caixa</h4>
             </div>
             
             <?php if ($sessao): ?>

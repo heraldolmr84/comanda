@@ -164,6 +164,24 @@ class CaixaController
         $stmtItens->execute(['abertura' => $data_abertura, 'fechamento' => $data_fechamento]);
         $itens_vendidos = $stmtItens->fetchAll();
 
+        // 5. Pagamentos detalhados em cartão (conferência de comprovantes)
+        $stmtCartoes = $db->prepare("
+            SELECT p.id, p.forma_pagamento, p.valor, p.autorizacao, p.criado_em,
+                   c.numero AS comanda_numero, m.numero AS mesa_numero,
+                   u.nome AS operador_nome
+            FROM pagamentos p
+            JOIN comandas c ON c.id = p.comanda_id
+            LEFT JOIN mesas m ON m.id = c.mesa_id
+            LEFT JOIN usuarios u ON u.id = p.registrado_por
+            WHERE p.status = 'confirmado'
+              AND p.forma_pagamento IN ('credito', 'debito')
+              AND c.fechada_em >= :abertura
+              AND c.fechada_em <= :fechamento
+            ORDER BY p.criado_em ASC
+        ");
+        $stmtCartoes->execute(['abertura' => $data_abertura, 'fechamento' => $data_fechamento]);
+        $pagamentos_cartao = $stmtCartoes->fetchAll();
+
         require_once __DIR__ . '/../Views/caixa/relatorio.php';
     }
 }

@@ -109,7 +109,7 @@
                     $total_recebido = 0;
                     foreach ($pagamentos as $forma => $valor):
                         $total_recebido += $valor;
-                        ?>
+                    ?>
                         <tr>
                             <td class="text-uppercase"><?= $forma ?></td>
                             <td class="text-end fw-bold">R$ <?= number_format($valor, 2, ',', '.') ?></td>
@@ -122,6 +122,49 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Conferência de Comprovantes de Cartão -->
+        <?php if (!empty($pagamentos_cartao)): ?>
+            <div class="mb-4">
+                <h5 class="border-bottom pb-2">
+                    Conferência de Comprovantes de Cartão
+                    <small class="text-muted fw-normal" style="font-size:0.8rem;">(NSU / autorização)</small>
+                </h5>
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Hora</th>
+                            <th>Comanda / Mesa</th>
+                            <th>Forma</th>
+                            <th>Comprovante / NSU</th>
+                            <th>Operador</th>
+                            <th class="text-end">Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php $total_cartao_conf = 0; ?>
+                        <?php foreach ($pagamentos_cartao as $pc): ?>
+                            <?php $total_cartao_conf += (float)$pc['valor']; ?>
+                            <tr>
+                                <td><?= date('H:i', strtotime($pc['criado_em'])) ?></td>
+                                <td>
+                                    #<?= $pc['comanda_numero'] ?>
+                                    <?= $pc['mesa_numero'] ? ' — Mesa ' . $pc['mesa_numero'] : '' ?>
+                                </td>
+                                <td class="text-uppercase"><?= $pc['forma_pagamento'] ?></td>
+                                <td class="fw-bold"><?= htmlspecialchars($pc['autorizacao'] ?? '—') ?></td>
+                                <td><?= htmlspecialchars($pc['operador_nome'] ?? '—') ?></td>
+                                <td class="text-end fw-bold">R$ <?= number_format((float)$pc['valor'], 2, ',', '.') ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        <tr class="table-dark fw-bold">
+                            <td colspan="5">TOTAL EM CARTÃO</td>
+                            <td class="text-end">R$ <?= number_format($total_cartao_conf, 2, ',', '.') ?></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
 
         <!-- Itens Vendidos -->
         <div>

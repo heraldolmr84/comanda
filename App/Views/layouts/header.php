@@ -48,4 +48,4 @@ $nomeEstab = $estabAtual['nome'] ?? 'Comanda Digital';
             </div>
         </div>
     </nav>
-    <main class="container"></main>
+    <main class="container-fluid px-4">
